@@ -1,0 +1,64 @@
+# --- Flutter / Dart ---------------------------------------------------------
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.lock.bak
+
+# Generated platform tooling output
+ios/Flutter/.last_build_id
+android/.gradle/
+android/captures/
+android/local.properties
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/
+macos/Flutter/ephemeral/
+
+# --- IDE / editors ----------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- OS noise ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Build output (Android / Windows) --------------------------------------
+**/build/
+windows/runner/Debug/
+windows/runner/Release/
+windows/x64/
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.apk
+*.aab
+*.msix
+*.msixbundle
+*.appx
+*.exe
+*.dll
+*.pdb
+
+# --- Secrets & signing ------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*.pem
+*.p12
+secrets/
+
+# --- Local project notes ----------------------------------------------------
