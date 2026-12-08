@@ -1,0 +1,197 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:animediabrah_extractors/animediabrah_extractors.dart';
+
+class _FakeClient implements ExtractorHttpClient {
+  _FakeClient(this.response);
+
+  final ExtractorResponse response;
+  int calls = 0;
+
+  @override
+  Future<ExtractorResponse> get(Uri uri) async {
+    calls += 1;
+    return response;
+  }
+}
+
+class _SiteExtractor implements ContentExtractor {
+  @override
+  String get id => 'example-site';
+
+  @override
+  String get displayName => 'Example site';
+
+  @override
+  String get description => 'Test parser';
+
+  @override
+  bool canHandle(Uri uri) => uri.host == 'site.example';
+
+  @override
+  Future<ExtractedPage> extract(Uri uri) async {
+    return ExtractedPage(
+      url: uri,
+      title: 'Site page',
+      extractorId: id,
+      kindHint: ExtractedKind.manga,
+    );
+  }
+}
+
+final _html =
+    '''
+<!doctype html>
+<html>
+<head>
+  <title>Ignored browser title</title>
+  <meta property="og:title" content="The Lantern Library">
+  <meta property="og:image" content="/images/lantern.jpg">
+  <meta property="og:description" content="A cozy mystery under paper moons.">
+  <meta property="og:site_name" content="Example Stories">
+  <meta name="author" content="Studio Hoshizora">
+  <meta property="og:video:url" content="https://cdn.example.com/episodes/12/master.m3u8">
+  <script type="application/ld+json">
+    {
+      "@type": "TVSeries",
+      "name": "The Lantern Library",
+      "image": "/images/lantern.jpg"
+    }
+  </script>
+</head>
+<body>
+  <nav>
+    <a href="/story/chapter-2">Chapter 2</a>
+    <a href="/story/chapter-1">Chapter 1</a>
+    <a href="/about">About</a>
+  </nav>
+  <article>
+    <img src="/pages/1.jpg">
+    <img data-src="/pages/2.jpg">
+    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">
+    <img src="/brand/logo.png">
+    <p>${'A quiet page under the lanterns. ' * 8}</p>
+  </article>
+</body>
+</html>
+''';
+
+void main() {
+  group('GenericHtmlExtractor', () {
+    test('reads metadata, images, video, and sorted chapters', () async {
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://example.com/story/12'),
+          body: _html,
+          contentType: 'text/html',
+        ),
+      );
+      final extractor = GenericHtmlExtractor(client: client);
+
+      final page = await extractor.extract(
+        Uri.parse('https://example.com/story/12'),
+      );
+
+      expect(page.extractorId, 'generic-html');
+      expect(page.title, 'The Lantern Library');
+      expect(
+        page.coverUrl,
+        Uri.parse('https://example.com/images/lantern.jpg'),
+      );
+      expect(page.description, 'A cozy mystery under paper moons.');
+      expect(page.author, 'Studio Hoshizora');
+      expect(page.siteName, 'Example Stories');
+      expect(page.textContent, contains('A quiet page under the lanterns.'));
+
+      expect(page.imageUrls, [
+        'https://example.com/pages/1.jpg',
+        'https://example.com/pages/2.jpg',
+      ]);
+
+      expect(page.video, isNotNull);
+      expect(
+        page.video!.url.toString(),
+        'https://cdn.example.com/episodes/12/master.m3u8',
+      );
+      expect(page.video!.isHls, isTrue);
+      expect(page.video!.isProgressive, isFalse);
+
+      expect(page.chapters.map((chapter) => chapter.title), [
+        'Chapter 1',
+        'Chapter 2',
+      ]);
+      expect(page.chapters.first.number, '1');
+      expect(
+        page.chapters.first.url,
+        Uri.parse('https://example.com/story/chapter-1'),
+      );
+      expect(page.hasReadableContent, isTrue);
+    });
+
+    test('resolves links against the final redirect URL', () async {
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://new.example.net/library/5'),
+          body: '<article><img src="../covers/cover.webp"></article>',
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://old.example.net/5'));
+
+      expect(
+        page.imageUrls.single,
+        'https://new.example.net/covers/cover.webp',
+      );
+    });
+
+    test('treats direct HLS links as ready-to-play pages', () async {
+      final client = _FakeClient(
+        ExtractorResponse(uri: Uri.parse('https://unused.example/'), body: ''),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://cdn.example.com/show/episode-3.m3u8'));
+
+      expect(client.calls, 0);
+      expect(page.title, 'episode 3');
+      expect(page.kindHint, ExtractedKind.anime);
+      expect(page.video!.isHls, isTrue);
+      expect(page.hasReadableContent, isTrue);
+    });
+
+    test('rejects non-http schemes', () async {
+      await expectLater(
+        GenericHtmlExtractor().extract(Uri.parse('file:///etc/passwd')),
+        throwsA(isA<ExtractorException>()),
+      );
+    });
+  });
+
+  group('ExtractorRegistry', () {
+    test('prefers a site parser and falls back to generic', () async {
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://other.example/story'),
+          body: '<title>Other story</title>',
+        ),
+      );
+      final registry = ExtractorRegistry(
+        fallback: GenericHtmlExtractor(client: client),
+      )..register(_SiteExtractor());
+
+      final sitePage = await registry.extract(
+        Uri.parse('https://site.example/story'),
+      );
+      expect(sitePage.extractorId, 'example-site');
+      expect(sitePage.kindHint, ExtractedKind.manga);
+
+      final genericPage = await registry.extract(
+        Uri.parse('https://other.example/story'),
+      );
+      expect(genericPage.extractorId, 'generic-html');
+      expect(genericPage.title, 'Other story');
+      expect(client.calls, 1);
+    });
+  });
+}

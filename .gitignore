@@ -62,3 +62,4 @@ key.properties
 secrets/
 
 # --- Local project notes ----------------------------------------------------
+packages/*/pubspec.lock
