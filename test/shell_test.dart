@@ -26,6 +26,8 @@ void main() {
 
     expect(find.byType(PillBottomNav), findsOneWidget);
     expect(find.byType(AppSidebar), findsNothing);
+    expect(tester.getSize(find.byType(PillBottomNav)).height, lessThan(120));
+    expect(find.text('AnimediaBrah'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-library')));
     await tester.pumpAndSettle();
