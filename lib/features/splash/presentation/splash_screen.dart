@@ -26,9 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _scale = Tween<double>(
     begin: 0.9,
     end: 1,
-  ).animate(
-    CurvedAnimation(parent: _controller, curve: AppMotion.curve),
-  );
+  ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.curve));
 
   @override
   void didChangeDependencies() {

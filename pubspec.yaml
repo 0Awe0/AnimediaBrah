@@ -38,8 +38,6 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.2.0
   flutter_svg: ^2.5.1
-  phosphor_flutter: ^2.1.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -74,6 +72,9 @@ flutter:
     - family: Merriweather
       fonts:
         - asset: assets/fonts/Merriweather-VariableFont_opsz_wdth_wght.ttf
+    - family: Phosphor
+      fonts:
+        - asset: assets/fonts/Phosphor.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

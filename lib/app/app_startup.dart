@@ -1,13 +1,13 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
-import '../features/home/presentation/home_screen.dart';
 import '../features/splash/presentation/splash_screen.dart';
 
-/// Holds the splash on screen briefly, then cross-fades to the app shell.
-/// Replaced by warm-up work (database, settings) in phase 2.
+/// Holds the splash on screen briefly, then enters the adaptive shell.
+/// Replaced by real warm-up work (database, settings) in phase 2.
 class AppStartup extends StatefulWidget {
   const AppStartup({super.key});
 
@@ -17,17 +17,16 @@ class AppStartup extends StatefulWidget {
 
 class _AppStartupState extends State<AppStartup> {
   Timer? _timer;
-  bool _ready = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(AppMotion.splash, _finish);
+    _timer = Timer(AppMotion.splash, _continue);
   }
 
-  void _finish() {
+  void _continue() {
     if (mounted) {
-      setState(() => _ready = true);
+      context.go('/home');
     }
   }
 
@@ -38,16 +37,5 @@ class _AppStartupState extends State<AppStartup> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final reduceMotion = context.reduceMotion;
-
-    return AnimatedSwitcher(
-      duration: reduceMotion ? Duration.zero : AppMotion.gentle,
-      switchInCurve: AppMotion.softCurve,
-      switchOutCurve: AppMotion.softCurve,
-      child: _ready
-          ? const HomeScreen(key: ValueKey('home'))
-          : const SplashScreen(key: ValueKey('splash')),
-    );
-  }
+  Widget build(BuildContext context) => const SplashScreen();
 }

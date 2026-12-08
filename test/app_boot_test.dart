@@ -10,9 +10,7 @@ import 'package:animediabrah/core/widgets/app_logo.dart';
 
 void main() {
   testWidgets('app shows the splash then the landing canvas', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: AnimediaBrahApp()),
-    );
+    await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
 
     expect(find.text(AppInfo.tagline), findsOneWidget);
     expect(find.byType(AppLogo), findsOneWidget);
@@ -35,9 +33,7 @@ void main() {
       tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
     );
 
-    await tester.pumpWidget(
-      const ProviderScope(child: AnimediaBrahApp()),
-    );
+    await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
 
     await tester.pump();
     expect(find.byType(AppLogo), findsOneWidget);

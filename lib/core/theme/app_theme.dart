@@ -635,9 +635,7 @@ abstract final class AppTheme {
         actionTextColor: colors.accentText,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
         insetPadding: const EdgeInsets.all(AppSpacing.md),
       ),
       dialogTheme: DialogThemeData(
@@ -655,17 +653,13 @@ abstract final class AppTheme {
         modalBackgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.sheetRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetRadius),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colors.surfaceRaised,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
         textStyle: textTheme.bodyMedium,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -696,9 +690,7 @@ abstract final class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: colors.textSecondary,
         textColor: colors.textPrimary,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.cardRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: colors.primary,

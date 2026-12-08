@@ -1,0 +1,76 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_theme.dart';
+import '../features/downloads/presentation/downloads_screen.dart';
+import '../features/home/presentation/home_screen.dart';
+import '../features/library/presentation/library_screen.dart';
+import '../features/profile/presentation/profile_screen.dart';
+import '../features/shell/presentation/app_shell.dart';
+import 'app_startup.dart';
+
+/// App routes. The splash hands off to the adaptive shell; each tab keeps its
+/// own navigation stack.
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const AppStartup()),
+      ),
+      StatefulShellRoute.indexedStack(
+        pageBuilder: (context, state, navigationShell) => _fadePage(
+          context,
+          state,
+          AppShell(navigationShell: navigationShell),
+        ),
+        branches: [
+          _branch('/home', const HomeScreen()),
+          _branch('/library', const LibraryScreen()),
+          _branch('/downloads', const DownloadsScreen()),
+          _branch('/profile', const ProfileScreen()),
+        ],
+      ),
+    ],
+  );
+
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+StatefulShellBranch _branch(String path, Widget child) {
+  return StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: path,
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: child),
+      ),
+    ],
+  );
+}
+
+CustomTransitionPage<void> _fadePage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  final duration = reduceMotion ? Duration.zero : AppMotion.gentle;
+
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: AppMotion.softCurve),
+        child: child,
+      );
+    },
+  );
+}

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/app_startup.dart';
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_controller.dart';
+import 'router.dart';
 
-/// Root widget. Theme, routing, and shell wiring grow here in later phases.
+/// Root widget. Theme and routing grow here in later phases.
 class AnimediaBrahApp extends ConsumerWidget {
   const AnimediaBrahApp({super.key});
 
@@ -14,7 +14,7 @@ class AnimediaBrahApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(themePreferencesProvider);
 
-    return MaterialApp(
+    return MaterialApp.router(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(accent: preferences.accent),
@@ -25,7 +25,7 @@ class AnimediaBrahApp extends ConsumerWidget {
       themeMode: themeModeFor(preferences.mode),
       themeAnimationDuration: AppMotion.standard,
       themeAnimationCurve: AppMotion.softCurve,
-      home: const AppStartup(),
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }

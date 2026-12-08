@@ -23,31 +23,52 @@ void main() {
       final colors = entry.value;
 
       test('${entry.key}: primary text on background', () {
-        expect(contrast(colors.textPrimary, colors.background), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.textPrimary, colors.background),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: secondary text on background', () {
-        expect(contrast(colors.textSecondary, colors.background), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.textSecondary, colors.background),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: ink on primary fill', () {
-        expect(contrast(colors.onPrimary, colors.primary), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.onPrimary, colors.primary),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: ink on secondary fill', () {
-        expect(contrast(colors.onSecondary, colors.secondary), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.onSecondary, colors.secondary),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: accent text on background', () {
-        expect(contrast(colors.accentText, colors.background), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.accentText, colors.background),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: success on background', () {
-        expect(contrast(colors.success, colors.background), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.success, colors.background),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('${entry.key}: primary text on raised surface', () {
-        expect(contrast(colors.textPrimary, colors.surfaceRaised), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(colors.textPrimary, colors.surfaceRaised),
+          greaterThanOrEqualTo(4.5),
+        );
       });
     }
   });
