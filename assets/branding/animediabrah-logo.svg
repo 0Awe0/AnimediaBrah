@@ -1,0 +1,28 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#FF6FB5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- sparkles -->
+  <path d="M96 96 l8 20 20 8 -20 8 -8 20 -8 -20 -20 -8 20 -8z" fill="#FFF3B0"/>
+  <path d="M410 80 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z" fill="#FFF3B0"/>
+  <path d="M430 400 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" fill="#FFF3B0"/>
+  <!-- open book character -->
+  <path d="M256 215 C220 190 150 185 100 205 L100 385 C150 367 220 372 256 397 Z" fill="#FFFFFF" stroke="#2B1B4D" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M256 215 C292 190 362 185 412 205 L412 385 C362 367 292 372 256 397 Z" fill="#FFFFFF" stroke="#2B1B4D" stroke-width="8" stroke-linejoin="round"/>
+  <!-- eyes -->
+  <circle cx="192" cy="282" r="16" fill="#2B1B4D"/>
+  <circle cx="320" cy="282" r="16" fill="#2B1B4D"/>
+  <circle cx="197" cy="276" r="5" fill="#FFFFFF"/>
+  <circle cx="325" cy="276" r="5" fill="#FFFFFF"/>
+  <!-- blush + smile -->
+  <circle cx="158" cy="318" r="14" fill="#FF9EC7" opacity="0.7"/>
+  <circle cx="354" cy="318" r="14" fill="#FF9EC7" opacity="0.7"/>
+  <path d="M230 318 Q256 346 282 318" fill="none" stroke="#2B1B4D" stroke-width="8" stroke-linecap="round"/>
+  <!-- play button hat -->
+  <circle cx="256" cy="135" r="54" fill="#FF6B6B" stroke="#2B1B4D" stroke-width="8"/>
+  <path d="M240 108 L240 162 L286 135 Z" fill="#FFFFFF" stroke="#2B1B4D" stroke-width="6" stroke-linejoin="round"/>
+</svg>

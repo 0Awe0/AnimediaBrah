@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.animediabrah" "\0"
-            VALUE "FileDescription", "animediabrah" "\0"
+            VALUE "CompanyName", "AnimediaBrah" "\0"
+            VALUE "FileDescription", "AnimediaBrah" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "animediabrah" "\0"
+            VALUE "InternalName", "AnimediaBrah" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.animediabrah. All rights reserved." "\0"
             VALUE "OriginalFilename", "animediabrah.exe" "\0"
-            VALUE "ProductName", "animediabrah" "\0"
+            VALUE "ProductName", "AnimediaBrah" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
