@@ -1,0 +1,123 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/data/repositories/drift_library_repository.dart';
+import 'package:animediabrah/domain/entities/chapter.dart';
+import 'package:animediabrah/domain/entities/content_type.dart';
+import 'package:animediabrah/domain/entities/library_entry.dart';
+
+void main() {
+  late AppDatabase db;
+  late DriftLibraryRepository repository;
+
+  const entry = LibraryEntry(
+    title: 'The Lantern Library',
+    type: ContentType.anime,
+    sourceUrl: 'https://example.com/anime/lantern-library',
+    siteName: 'example.com',
+    coverUrl: 'https://example.com/images/lantern.jpg',
+    description: 'A cozy mystery under paper moons.',
+    author: 'Studio Hoshizora',
+    tags: ['cozy', 'mystery'],
+  );
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = DriftLibraryRepository(db);
+  });
+
+  tearDown(() => db.close());
+
+  test('saves entries and decodes tag lists', () async {
+    final id = await repository.saveEntry(entry);
+
+    final saved = await repository.findEntry(id);
+    expect(saved, isNotNull);
+    expect(saved!.title, entry.title);
+    expect(saved.type, ContentType.anime);
+    expect(saved.tags, ['cozy', 'mystery']);
+    expect(saved.author, 'Studio Hoshizora');
+
+    final library = await repository.watchLibrary().first;
+    expect(library, hasLength(1));
+    expect(library.single.id, id);
+  });
+
+  test('re-importing a URL updates content and keeps user fields', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.setFavorite(id, true);
+
+    final secondId = await repository.saveEntry(
+      const LibraryEntry(
+        title: 'The Lantern Library: Season 2',
+        type: ContentType.anime,
+        sourceUrl: 'https://example.com/anime/lantern-library',
+        description: 'The lanterns are back.',
+        tags: [],
+      ),
+    );
+
+    expect(secondId, id);
+    final saved = await repository.findEntry(id);
+    expect(saved!.title, 'The Lantern Library: Season 2');
+    expect(saved.description, 'The lanterns are back.');
+    expect(saved.isFavorite, isTrue);
+    expect(saved.tags, ['cozy', 'mystery']);
+    expect(await repository.libraryOnce(), hasLength(1));
+  });
+
+  test('chapters and progress feed the continue stream', () async {
+    final id = await repository.saveEntry(entry);
+
+    await repository.replaceChapters(id, const [
+      ChapterDraft(
+        title: 'Episode 1',
+        number: '1',
+        url: 'https://example.com/anime/lantern-library/1',
+      ),
+      ChapterDraft(
+        title: 'Episode 2',
+        number: '2',
+        url: 'https://example.com/anime/lantern-library/2',
+        durationSeconds: 1440,
+      ),
+    ]);
+
+    final chapters = await repository.chaptersFor(id);
+    expect(chapters, hasLength(2));
+    expect(chapters.first.title, 'Episode 1');
+    expect(chapters.last.durationSeconds, 1440);
+
+    await repository.saveProgress(
+      libraryId: id,
+      chapterId: chapters.last.id!,
+      progress: 0.66,
+    );
+
+    final continueItems = await repository.watchContinue().first;
+    final item = continueItems.single;
+    expect(item.entry.id, id);
+    expect(item.chapter!.title, 'Episode 2');
+    expect(item.progress, 0.66);
+
+    final history = await repository.watchHistory().first;
+    expect(history.single.completed, isFalse);
+
+    await repository.clearHistoryFor(id);
+    expect(await repository.watchHistory().first, isEmpty);
+    expect(await repository.latestHistoryFor(id), isNull);
+  });
+
+  test('removing an entry removes its chapters', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.replaceChapters(id, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+    ]);
+
+    await repository.deleteEntry(id);
+
+    expect(await repository.findEntry(id), isNull);
+    expect(await repository.chaptersFor(id), isEmpty);
+  });
+}

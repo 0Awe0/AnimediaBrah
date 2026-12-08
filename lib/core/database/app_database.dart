@@ -1,0 +1,290 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+
+import '../../domain/entities/content_type.dart';
+import '../storage/app_paths.dart';
+
+part 'app_database.g.dart';
+
+/// A row in the user's library. One entry maps to a title from a source page.
+@DataClassName('LibraryEntryRow')
+class LibraryEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text().withLength(min: 1, max: 512)();
+  TextColumn get type => textEnum<ContentType>()();
+  TextColumn get sourceUrl => text().unique()();
+  TextColumn get siteName => text().withDefault(const Constant(''))();
+  TextColumn get coverUrl => text().nullable()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get author => text().nullable()();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
+  BoolColumn get isAdult => boolean().withDefault(const Constant(false))();
+  TextColumn get category => text().nullable()();
+  TextColumn get tags => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// A chapter or episode belonging to a library entry.
+@DataClassName('ChapterRow')
+class Chapters extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  TextColumn get title => text()();
+  TextColumn get number => text().nullable()();
+  TextColumn get url => text().nullable()();
+  IntColumn get position => integer()();
+  BoolColumn get isDownloaded => boolean().withDefault(const Constant(false))();
+  IntColumn get durationSeconds => integer().nullable()();
+  DateTimeColumn get readAt => dateTime().nullable()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {libraryId, position},
+  ];
+}
+
+/// Latest reading/watching position for a chapter. One row per chapter.
+@DataClassName('HistoryEntryRow')
+class HistoryEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  IntColumn get chapterId =>
+      integer().references(Chapters, #id, onDelete: KeyAction.cascade)();
+  RealColumn get progress => real().withDefault(const Constant(0))();
+  BoolColumn get completed => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {libraryId, chapterId},
+  ];
+}
+
+/// One continue-watching/reading candidate: an entry, its latest chapter, and
+/// where the user stopped.
+typedef ContinueRecord = ({
+  LibraryEntryRow entry,
+  ChapterRow? chapter,
+  HistoryEntryRow history,
+});
+
+@DriftDatabase(tables: [LibraryEntries, Chapters, HistoryEntries])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  static QueryExecutor _openConnection() {
+    return LazyDatabase(() async {
+      final directory = await appDataDirectory();
+      final file = File(p.join(directory.path, 'animediabrah.sqlite'));
+      return NativeDatabase.createInBackground(file);
+    });
+  }
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) => migrator.createAll(),
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+
+  // --- library ---------------------------------------------------------------
+
+  Stream<List<LibraryEntryRow>> watchLibrary() {
+    return (select(libraryEntries)..orderBy([
+          (t) => OrderingTerm.desc(t.updatedAt),
+          (t) => OrderingTerm.asc(t.title),
+        ]))
+        .watch();
+  }
+
+  Future<List<LibraryEntryRow>> libraryOnce() =>
+      (select(libraryEntries)..orderBy([
+            (t) => OrderingTerm.desc(t.updatedAt),
+            (t) => OrderingTerm.asc(t.title),
+          ]))
+          .get();
+
+  Future<LibraryEntryRow?> entryById(int id) {
+    return (select(
+      libraryEntries,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<LibraryEntryRow?> entryByUrl(String url) {
+    return (select(
+      libraryEntries,
+    )..where((t) => t.sourceUrl.equals(url))).getSingleOrNull();
+  }
+
+  Future<int> insertEntry(LibraryEntriesCompanion entry) =>
+      into(libraryEntries).insert(entry);
+
+  Future<void> updateEntry(int id, LibraryEntriesCompanion changes) {
+    return (update(
+      libraryEntries,
+    )..where((t) => t.id.equals(id))).write(changes);
+  }
+
+  Future<void> setFavorite(int id, bool favorite) {
+    return (update(libraryEntries)..where((t) => t.id.equals(id))).write(
+      LibraryEntriesCompanion(
+        isFavorite: Value(favorite),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> deleteEntry(int id) {
+    return (delete(libraryEntries)..where((t) => t.id.equals(id))).go();
+  }
+
+  // --- chapters --------------------------------------------------------------
+
+  Stream<List<ChapterRow>> watchChapters(int libraryId) {
+    return (select(chapters)
+          ..where((t) => t.libraryId.equals(libraryId))
+          ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+        .watch();
+  }
+
+  Future<List<ChapterRow>> chaptersFor(int libraryId) {
+    return (select(chapters)
+          ..where((t) => t.libraryId.equals(libraryId))
+          ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+        .get();
+  }
+
+  /// Upserts chapters by position so refresh keeps ids (and therefore reading
+  /// history) for chapters that still exist.
+  Future<void> replaceChapters(
+    int libraryId,
+    List<ChaptersCompanion> rows,
+  ) async {
+    await transaction(() async {
+      for (final row in rows) {
+        await into(chapters).insert(
+          row.copyWith(libraryId: Value(libraryId)),
+          onConflict: DoUpdate(
+            (old) => ChaptersCompanion(
+              title: row.title,
+              number: row.number,
+              url: row.url,
+              durationSeconds: row.durationSeconds,
+            ),
+            target: [chapters.libraryId, chapters.position],
+          ),
+        );
+      }
+
+      await (delete(chapters)..where(
+            (t) =>
+                t.libraryId.equals(libraryId) &
+                t.position.isBiggerOrEqualValue(rows.length),
+          ))
+          .go();
+    });
+  }
+
+  Future<void> setChapterDownloaded(int chapterId, bool downloaded) {
+    return (update(chapters)..where((t) => t.id.equals(chapterId))).write(
+      ChaptersCompanion(isDownloaded: Value(downloaded)),
+    );
+  }
+
+  // --- history ---------------------------------------------------------------
+
+  Stream<List<HistoryEntryRow>> watchHistory() {
+    return (select(
+      historyEntries,
+    )..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).watch();
+  }
+
+  Future<HistoryEntryRow?> latestHistoryFor(int libraryId) {
+    return (select(historyEntries)
+          ..where((t) => t.libraryId.equals(libraryId))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<void> recordProgress({
+    required int libraryId,
+    required int chapterId,
+    required double progress,
+    bool completed = false,
+  }) async {
+    final now = DateTime.now();
+    final clamped = progress.clamp(0.0, 1.0);
+
+    await transaction(() async {
+      await into(historyEntries).insert(
+        HistoryEntriesCompanion.insert(
+          libraryId: libraryId,
+          chapterId: chapterId,
+          progress: Value(clamped),
+          completed: Value(completed),
+          updatedAt: Value(now),
+        ),
+        onConflict: DoUpdate(
+          (old) => HistoryEntriesCompanion(
+            progress: Value(clamped),
+            completed: Value(completed),
+            updatedAt: Value(now),
+          ),
+          target: [historyEntries.libraryId, historyEntries.chapterId],
+        ),
+      );
+
+      await (update(libraryEntries)..where((t) => t.id.equals(libraryId)))
+          .write(LibraryEntriesCompanion(updatedAt: Value(now)));
+
+      if (completed) {
+        await (update(chapters)..where((t) => t.id.equals(chapterId))).write(
+          ChaptersCompanion(readAt: Value(now)),
+        );
+      }
+    });
+  }
+
+  Stream<List<ContinueRecord>> watchContinue() {
+    final query = select(historyEntries).join([
+      innerJoin(
+        libraryEntries,
+        libraryEntries.id.equalsExp(historyEntries.libraryId),
+      ),
+      leftOuterJoin(chapters, chapters.id.equalsExp(historyEntries.chapterId)),
+    ])..orderBy([OrderingTerm.desc(historyEntries.updatedAt)]);
+
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          (
+            entry: row.readTable(libraryEntries),
+            chapter: row.readTableOrNull(chapters),
+            history: row.readTable(historyEntries),
+          ),
+      ],
+    );
+  }
+
+  Future<void> clearHistoryFor(int libraryId) async {
+    await transaction(() async {
+      await (delete(
+        historyEntries,
+      )..where((t) => t.libraryId.equals(libraryId))).go();
+
+      await (update(chapters)..where((t) => t.libraryId.equals(libraryId)))
+          .write(const ChaptersCompanion(readAt: Value(null)));
+    });
+  }
+}

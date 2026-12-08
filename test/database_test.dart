@@ -1,0 +1,178 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/domain/entities/content_type.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() => db.close());
+
+  Future<int> addEntry({
+    String url = 'https://example.com/story',
+    String title = 'Sakura Static',
+  }) {
+    return db.insertEntry(
+      LibraryEntriesCompanion.insert(
+        title: title,
+        type: ContentType.manga,
+        sourceUrl: url,
+      ),
+    );
+  }
+
+  Future<int> addChapter(int libraryId, String title, int position) {
+    return db
+        .into(db.chapters)
+        .insert(
+          ChaptersCompanion.insert(
+            libraryId: libraryId,
+            title: title,
+            position: position,
+          ),
+        );
+  }
+
+  test('creates the library, chapter, and history tables', () async {
+    expect(db.schemaVersion, 1);
+
+    final rows = await db
+        .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .get();
+    final names = rows.map((row) => row.read<String>('name')).toSet();
+
+    expect(
+      names,
+      containsAll(['library_entries', 'chapters', 'history_entries']),
+    );
+  });
+
+  test('stores entries and toggles favorites', () async {
+    final id = await addEntry();
+
+    var entry = await db.entryById(id);
+    expect(entry, isNotNull);
+    expect(entry!.title, 'Sakura Static');
+    expect(entry.type, ContentType.manga);
+    expect(entry.isFavorite, isFalse);
+    expect(entry.addedAt, isNotNull);
+
+    await db.setFavorite(id, true);
+
+    entry = await db.entryById(id);
+    expect(entry!.isFavorite, isTrue);
+    expect(await db.libraryOnce(), hasLength(1));
+  });
+
+  test('keeps chapter ids when the chapter list is refreshed', () async {
+    final libraryId = await addEntry();
+    await db.replaceChapters(libraryId, [
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 1',
+        position: 0,
+      ),
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 2',
+        position: 1,
+      ),
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 3',
+        position: 2,
+      ),
+    ]);
+
+    final first = await db.chaptersFor(libraryId);
+    expect(first.map((c) => c.position), [0, 1, 2]);
+
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: first[1].id,
+      progress: 0.5,
+    );
+
+    await db.replaceChapters(libraryId, [
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 1',
+        position: 0,
+      ),
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 2',
+        position: 1,
+      ),
+      ChaptersCompanion.insert(
+        libraryId: libraryId,
+        title: 'Chapter 3',
+        position: 2,
+      ),
+    ]);
+
+    final refreshed = await db.chaptersFor(libraryId);
+    expect(refreshed.map((c) => c.id), first.map((c) => c.id));
+
+    final history = await db.latestHistoryFor(libraryId);
+    expect(history, isNotNull);
+    expect(history!.progress, 0.5);
+  });
+
+  test('upserts progress and marks completed chapters as read', () async {
+    final libraryId = await addEntry();
+    final chapterId = await addChapter(libraryId, 'Chapter 1', 0);
+
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: chapterId,
+      progress: 0.32,
+    );
+
+    var history = await db.latestHistoryFor(libraryId);
+    var chapter = (await db.chaptersFor(libraryId)).single;
+    expect(history!.progress, 0.32);
+    expect(history.completed, isFalse);
+    expect(chapter.readAt, isNull);
+
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: chapterId,
+      progress: 1,
+      completed: true,
+    );
+
+    history = await db.latestHistoryFor(libraryId);
+    chapter = (await db.chaptersFor(libraryId)).single;
+    expect(history!.progress, 1);
+    expect(history.completed, isTrue);
+    expect(chapter.readAt, isNotNull);
+
+    final continueRow = (await db.watchContinue().first).single;
+    expect(continueRow.entry.id, libraryId);
+    expect(continueRow.chapter!.id, chapterId);
+    expect(continueRow.history.progress, 1);
+  });
+
+  test('deleting an entry cascades chapters and history', () async {
+    final libraryId = await addEntry();
+    final chapterId = await addChapter(libraryId, 'Chapter 1', 0);
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: chapterId,
+      progress: 0.8,
+    );
+
+    await db.deleteEntry(libraryId);
+
+    expect(await db.entryById(libraryId), isNull);
+    expect(await db.chaptersFor(libraryId), isEmpty);
+    expect(await db.watchHistory().first, isEmpty);
+    expect(await db.watchContinue().first, isEmpty);
+  });
+}

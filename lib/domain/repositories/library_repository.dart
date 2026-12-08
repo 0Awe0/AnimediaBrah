@@ -1,0 +1,49 @@
+import '../entities/chapter.dart';
+import '../entities/history_entry.dart';
+import '../entities/library_entry.dart';
+
+/// Persistence contract for library entries, chapters, and progress.
+///
+/// The presentation layer talks to this interface so the local database can be
+/// swapped for a fake in tests and for backups later.
+abstract interface class LibraryRepository {
+  Stream<List<LibraryEntry>> watchLibrary();
+
+  Future<List<LibraryEntry>> libraryOnce();
+
+  Future<LibraryEntry?> findEntry(int id);
+
+  Future<LibraryEntry?> findEntryByUrl(String url);
+
+  /// Inserts a new entry or updates the one with the same id or source URL.
+  /// Returns the database id.
+  Future<int> saveEntry(LibraryEntry entry);
+
+  Future<void> deleteEntry(int id);
+
+  Future<void> setFavorite(int id, bool favorite);
+
+  Stream<List<Chapter>> watchChapters(int libraryId);
+
+  Future<List<Chapter>> chaptersFor(int libraryId);
+
+  /// Replaces the chapter list, keeping ids for unchanged positions.
+  Future<void> replaceChapters(int libraryId, List<ChapterDraft> chapters);
+
+  Future<void> setChapterDownloaded(int chapterId, bool downloaded);
+
+  Future<void> saveProgress({
+    required int libraryId,
+    required int chapterId,
+    required double progress,
+    bool completed = false,
+  });
+
+  Stream<List<HistoryEntry>> watchHistory();
+
+  Stream<List<ContinueEntry>> watchContinue();
+
+  Future<HistoryEntry?> latestHistoryFor(int libraryId);
+
+  Future<void> clearHistoryFor(int libraryId);
+}
