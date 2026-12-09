@@ -166,14 +166,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         return;
       }
 
+      final chapterId = result.firstChapterId;
       _showMessage(
         result.updated
             ? 'Updated "${result.entry.title}"'
             : 'Added "${result.entry.title}" to your library',
-        action: SnackBarAction(
-          label: 'View library',
-          onPressed: () => context.go('/library'),
-        ),
+        action: chapterId != null
+            ? SnackBarAction(
+                label: 'Start reading',
+                onPressed: () => context.push('/read/$chapterId'),
+              )
+            : SnackBarAction(
+                label: 'View library',
+                onPressed: () => context.go('/library'),
+              ),
       );
     } finally {
       if (mounted) {

@@ -56,11 +56,15 @@ class LinkImportResult {
     required this.entry,
     required this.chapterCount,
     required this.updated,
+    this.firstChapterId,
   });
 
   final LibraryEntry entry;
   final int chapterCount;
   final bool updated;
+
+  /// First saved chapter, so the caller can jump straight into the reader.
+  final int? firstChapterId;
 }
 
 /// Fetches a page, detects what it contains, and saves it to the library.
@@ -123,11 +127,13 @@ class LinkImportService {
     final id = await repository.saveEntry(draft);
     await repository.replaceChapters(id, preview.chapters);
     final saved = await repository.findEntry(id) ?? draft.copyWith(id: id);
+    final chapters = await repository.chaptersFor(id);
 
     return LinkImportResult(
       entry: saved,
       chapterCount: preview.chapters.length,
       updated: preview.isUpdate,
+      firstChapterId: chapters.isEmpty ? null : chapters.first.id,
     );
   }
 

@@ -5,6 +5,7 @@ import '../core/database/app_database.dart';
 import '../core/platform/shared_link_service.dart';
 import '../data/repositories/drift_library_repository.dart';
 import '../domain/repositories/library_repository.dart';
+import '../domain/services/chapter_content_service.dart';
 import '../domain/services/content_type_detector.dart';
 import '../domain/services/link_import_service.dart';
 
@@ -29,6 +30,10 @@ final extractorRegistryProvider = Provider<ExtractorRegistry>((ref) {
 
 final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {
   return const ContentTypeDetector();
+});
+
+final chapterContentServiceProvider = Provider<ChapterContentService>((ref) {
+  return ChapterContentService(registry: ref.watch(extractorRegistryProvider));
 });
 
 final linkImportServiceProvider = Provider<LinkImportService>((ref) {

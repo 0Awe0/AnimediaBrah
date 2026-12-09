@@ -9,6 +9,7 @@ import '../features/downloads/presentation/downloads_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/reader/presentation/manga_reader_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import 'app_startup.dart';
 
@@ -28,6 +29,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) {
           final uri = normalizeWebUri(state.uri.queryParameters['url'] ?? '');
           return _fadePage(context, state, BrowserScreen(initialUrl: uri));
+        },
+      ),
+      GoRoute(
+        path: '/read/:chapterId',
+        pageBuilder: (context, state) {
+          final chapterId =
+              int.tryParse(state.pathParameters['chapterId'] ?? '') ?? -1;
+          return _fadePage(
+            context,
+            state,
+            ReaderLauncher(chapterId: chapterId),
+          );
         },
       ),
       StatefulShellRoute.indexedStack(

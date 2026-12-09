@@ -27,6 +27,8 @@ abstract interface class LibraryRepository {
 
   Future<List<Chapter>> chaptersFor(int libraryId);
 
+  Future<Chapter?> findChapter(int chapterId);
+
   /// Replaces the chapter list, keeping ids for unchanged positions.
   Future<void> replaceChapters(int libraryId, List<ChapterDraft> chapters);
 

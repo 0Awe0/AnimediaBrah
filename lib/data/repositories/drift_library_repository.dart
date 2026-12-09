@@ -95,6 +95,12 @@ class DriftLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<Chapter?> findChapter(int chapterId) async {
+    final row = await _db.chapterById(chapterId);
+    return row == null ? null : _toChapter(row);
+  }
+
+  @override
   Future<void> replaceChapters(int libraryId, List<ChapterDraft> chapters) {
     final companions = [
       for (var position = 0; position < chapters.length; position++)

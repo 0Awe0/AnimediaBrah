@@ -164,6 +164,10 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  Future<ChapterRow?> chapterById(int id) {
+    return (select(chapters)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
   /// Upserts chapters by position so refresh keeps ids (and therefore reading
   /// history) for chapters that still exist.
   Future<void> replaceChapters(

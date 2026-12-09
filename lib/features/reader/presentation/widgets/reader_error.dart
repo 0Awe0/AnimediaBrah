@@ -1,0 +1,89 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_logo.dart';
+
+/// Friendly dead end for reader and player failures.
+class ReaderErrorScreen extends StatelessWidget {
+  const ReaderErrorScreen({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.onBack,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+  final VoidCallback? onBack;
+
+  void _back(BuildContext context) {
+    if (onBack != null) {
+      onBack!();
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppLogo(size: 72),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    "Couldn't open that chapter",
+                    textAlign: TextAlign.center,
+                    style: context.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _back(context),
+                        icon: const Icon(AppIcons.arrowLeft, size: 18),
+                        label: const Text('Go back'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: onRetry,
+                        icon: const Icon(AppIcons.arrowClockwise, size: 18),
+                        label: const Text('Try again'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
