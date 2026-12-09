@@ -42,6 +42,26 @@ flutter pub get
 flutter run -d windows   # or: flutter run -d <android-device-id>
 ```
 
+### Windows without Developer Mode
+
+Flutter asks Windows for directory symlinks when a plugin has a Windows
+implementation. If Developer Mode is off and the terminal is not elevated,
+`flutter pub get` stops with "Building with plugins requires symlink support."
+The app does not need that setting: `tool/windows_plugin_links.ps1` creates
+equivalent directory junctions instead.
+
+Run it whenever `flutter pub get` adds or updates a Windows plugin:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\windows_plugin_links.ps1
+```
+
+The `pub get` that changes the plugin list may still end with the symlink
+message; the metadata is written first, so run the script and carry on.
+
+The script only touches `windows/flutter/ephemeral/.plugin_symlinks`; Flutter
+accepts the junctions on the next build.
+
 Quality gates used before every commit:
 
 ```sh

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/utils/web_links.dart';
+import '../features/browser/presentation/browser_screen.dart';
 import '../features/downloads/presentation/downloads_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/library/presentation/library_screen.dart';
@@ -20,6 +22,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/',
         pageBuilder: (context, state) =>
             _fadePage(context, state, const AppStartup()),
+      ),
+      GoRoute(
+        path: '/browse',
+        pageBuilder: (context, state) {
+          final uri = normalizeWebUri(state.uri.queryParameters['url'] ?? '');
+          return _fadePage(context, state, BrowserScreen(initialUrl: uri));
+        },
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, navigationShell) => _fadePage(

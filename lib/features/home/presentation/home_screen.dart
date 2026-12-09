@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/web_links.dart';
 import 'home_preview.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_hero_card.dart';
@@ -18,31 +20,19 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _handleLink(BuildContext context, String input) {
-    final raw = input.trim();
-    if (raw.isEmpty) {
+    if (input.trim().isEmpty) {
       _showMessage(context, 'Paste a link first');
       return;
     }
 
-    var uri = Uri.tryParse(raw);
-    if (uri != null && !uri.hasScheme && !raw.contains(' ')) {
-      uri = Uri.tryParse('https://$raw');
-    }
-
-    final valid =
-        uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.host.isNotEmpty;
-
-    if (!valid) {
+    final uri = normalizeWebUri(input);
+    if (uri == null) {
       _showMessage(context, "Couldn't open that link. Check it and try again.");
       return;
     }
 
-    // Link import is phase 2. The bar and validation are already real.
-    _showMessage(
-      context,
-      "Link import isn't ready yet. It's next on the list.",
+    context.push(
+      Uri(path: '/browse', queryParameters: {'url': uri.toString()}).toString(),
     );
   }
 

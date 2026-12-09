@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/app.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
+import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
 
 Future<void> bootToHome(WidgetTester tester) async {
   await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
@@ -50,6 +51,24 @@ void main() {
       find.text("Couldn't open that link. Check it and try again."),
       findsOneWidget,
     );
+  });
+
+  testWidgets('valid links open the in-app browser', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await bootToHome(tester);
+
+    await tester.enterText(find.byType(TextField).first, 'example.com/story');
+    await tester.tap(find.text('Go'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BrowserScreen), findsOneWidget);
+    expect(find.text("This build can't show web pages inline"), findsOneWidget);
   });
 
   testWidgets('preview covers explain themselves', (tester) async {

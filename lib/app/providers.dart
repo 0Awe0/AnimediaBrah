@@ -5,6 +5,7 @@ import '../core/database/app_database.dart';
 import '../data/repositories/drift_library_repository.dart';
 import '../domain/repositories/library_repository.dart';
 import '../domain/services/content_type_detector.dart';
+import '../domain/services/link_import_service.dart';
 
 /// Long-lived database handle. Closed when the root provider scope disposes.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -25,4 +26,12 @@ final extractorRegistryProvider = Provider<ExtractorRegistry>((ref) {
 
 final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {
   return const ContentTypeDetector();
+});
+
+final linkImportServiceProvider = Provider<LinkImportService>((ref) {
+  return LinkImportService(
+    registry: ref.watch(extractorRegistryProvider),
+    detector: ref.watch(contentTypeDetectorProvider),
+    repository: ref.watch(libraryRepositoryProvider),
+  );
 });

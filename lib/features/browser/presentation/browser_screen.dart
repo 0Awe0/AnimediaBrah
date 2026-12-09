@@ -1,0 +1,584 @@
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/web_links.dart';
+import '../../../domain/services/link_import_service.dart';
+import 'browser_providers.dart';
+import 'widgets/import_preview_sheet.dart';
+
+/// A small in-app browser. Navigate to a page, then tap "Add to library" to
+/// import its title, cover, and chapter list without leaving the app.
+class BrowserScreen extends ConsumerStatefulWidget {
+  const BrowserScreen({super.key, this.initialUrl});
+
+  final Uri? initialUrl;
+
+  @override
+  ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
+}
+
+class _BrowserScreenState extends ConsumerState<BrowserScreen> {
+  final TextEditingController _urlController = TextEditingController();
+  final FocusNode _urlFocus = FocusNode();
+
+  InAppWebViewController? _controller;
+  WebUri? _currentUrl;
+  double _progress = 0;
+  bool _loading = false;
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _sheetOpen = false;
+  bool _loadFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialUrl;
+    if (initial != null) {
+      _currentUrl = WebUri(initial.toString());
+      _urlController.text = initial.toString();
+      _loading = ref.read(webViewAvailableProvider);
+    }
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    _urlFocus.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
+  void _close() {
+    FocusScope.of(context).unfocus();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
+  }
+
+  void _rememberUrl(WebUri? url) {
+    if (url == null) {
+      return;
+    }
+    _currentUrl = url;
+    if (!_urlFocus.hasFocus) {
+      final text = url.toString();
+      if (_urlController.text != text) {
+        _urlController.text = text;
+      }
+    }
+  }
+
+  Future<void> _syncNavigation(InAppWebViewController controller) async {
+    final back = await controller.canGoBack();
+    final forward = await controller.canGoForward();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _canGoBack = back;
+      _canGoForward = forward;
+    });
+  }
+
+  void _openTypedUrl() {
+    final uri = normalizeWebUri(_urlController.text);
+    if (uri == null) {
+      _showMessage("That doesn't look like a web link. Try an https address.");
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _currentUrl = WebUri(uri.toString());
+      _loading = true;
+      _loadFailed = false;
+    });
+
+    final controller = _controller;
+    if (controller == null) {
+      setState(() => _loading = false);
+      return;
+    }
+
+    controller.loadUrl(urlRequest: URLRequest(url: WebUri(uri.toString())));
+  }
+
+  Future<void> _goBack() async {
+    final controller = _controller;
+    if (controller == null || !await controller.canGoBack()) {
+      return;
+    }
+    await controller.goBack();
+    await _syncNavigation(controller);
+  }
+
+  Future<void> _goForward() async {
+    final controller = _controller;
+    if (controller == null || !await controller.canGoForward()) {
+      return;
+    }
+    await controller.goForward();
+    await _syncNavigation(controller);
+  }
+
+  Future<void> _reload() async {
+    final controller = _controller;
+    if (controller == null) {
+      return;
+    }
+    setState(() => _loadFailed = false);
+    await controller.reload();
+  }
+
+  Future<void> _addToLibrary() async {
+    final uri = _currentUrl?.toString() ?? widget.initialUrl?.toString();
+    if (uri == null || uri.isEmpty || _sheetOpen) {
+      return;
+    }
+
+    final webUri = normalizeWebUri(uri);
+    if (webUri == null) {
+      _showMessage('Open a web page first, then add it to your library.');
+      return;
+    }
+
+    setState(() => _sheetOpen = true);
+    try {
+      final result = await showModalBottomSheet<LinkImportResult>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => ImportPreviewSheet(url: webUri),
+      );
+      if (!mounted || result == null) {
+        return;
+      }
+
+      _showMessage(
+        result.updated
+            ? 'Updated "${result.entry.title}"'
+            : 'Added "${result.entry.title}" to your library',
+        action: SnackBarAction(
+          label: 'View library',
+          onPressed: () => context.go('/library'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sheetOpen = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final supported = ref.watch(webViewAvailableProvider);
+    final initialUrl = widget.initialUrl;
+
+    if (initialUrl == null) {
+      return _InvalidLink(onClose: _close);
+    }
+
+    return PopScope(
+      canPop: !_canGoBack,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _goBack();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: colors.background,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _buildTopBar(),
+              SizedBox(
+                height: 2,
+                child: _loading || _loadFailed
+                    ? LinearProgressIndicator(
+                        value: _loadFailed
+                            ? 1
+                            : (_progress > 0 && _progress < 1
+                                  ? _progress
+                                  : null),
+                        minHeight: 2,
+                        backgroundColor: colors.surfaceMuted,
+                        color: _loadFailed ? colors.error : colors.primary,
+                      )
+                    : null,
+              ),
+              Expanded(
+                child: supported
+                    ? _buildWebView(initialUrl)
+                    : _UnsupportedWebView(
+                        url: _urlController.text,
+                        onAdd: _addToLibrary,
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBar() {
+    final colors = context.colors;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 620;
+        final urlField = TextField(
+          controller: _urlController,
+          focusNode: _urlFocus,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.go,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (_) => _openTypedUrl(),
+          style: context.textTheme.bodyMedium,
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 12,
+            ),
+            prefixIcon: Icon(
+              AppIcons.linkSimple,
+              size: 18,
+              color: colors.textSecondary,
+            ),
+            hintText: 'https://',
+          ),
+        );
+
+        final addButton = compact
+            ? IconButton.filled(
+                tooltip: _sheetOpen ? 'Adding…' : 'Add to library',
+                onPressed: _sheetOpen ? null : _addToLibrary,
+                icon: const Icon(AppIcons.plus),
+              )
+            : FilledButton.icon(
+                onPressed: _sheetOpen ? null : _addToLibrary,
+                icon: const Icon(AppIcons.plus, size: 18),
+                label: const Text('Add to library'),
+              );
+
+        final closeButton = IconButton(
+          tooltip: 'Close browser',
+          onPressed: _close,
+          icon: const Icon(AppIcons.close),
+        );
+
+        if (compact) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    closeButton,
+                    Expanded(child: urlField),
+                    const SizedBox(width: AppSpacing.xs),
+                    addButton,
+                  ],
+                ),
+                Row(
+                  children: [
+                    const SizedBox(width: AppSpacing.xs),
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: _canGoBack ? _goBack : null,
+                      icon: Icon(
+                        AppIcons.caretLeft,
+                        color: _canGoBack
+                            ? colors.textPrimary
+                            : colors.textSecondary.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Forward',
+                      onPressed: _canGoForward ? _goForward : null,
+                      icon: Icon(
+                        AppIcons.caretRight,
+                        color: _canGoForward
+                            ? colors.textPrimary
+                            : colors.textSecondary.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Reload',
+                      onPressed: _reload,
+                      icon: const Icon(AppIcons.arrowClockwise),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              closeButton,
+              IconButton(
+                tooltip: 'Back',
+                onPressed: _canGoBack ? _goBack : null,
+                icon: const Icon(AppIcons.caretLeft),
+              ),
+              IconButton(
+                tooltip: 'Forward',
+                onPressed: _canGoForward ? _goForward : null,
+                icon: const Icon(AppIcons.caretRight),
+              ),
+              IconButton(
+                tooltip: 'Reload',
+                onPressed: _reload,
+                icon: const Icon(AppIcons.arrowClockwise),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(child: urlField),
+              const SizedBox(width: AppSpacing.sm),
+              addButton,
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWebView(Uri initialUrl) {
+    return Stack(
+      children: [
+        InAppWebView(
+          initialUrlRequest: URLRequest(url: WebUri(initialUrl.toString())),
+          initialSettings: InAppWebViewSettings(
+            javaScriptEnabled: true,
+            mediaPlaybackRequiresUserGesture: false,
+            supportZoom: true,
+            useShouldOverrideUrlLoading: false,
+          ),
+          onWebViewCreated: (controller) {
+            _controller = controller;
+            _syncNavigation(controller);
+          },
+          onLoadStart: (controller, url) {
+            if (!mounted) {
+              return;
+            }
+            _rememberUrl(url);
+            setState(() {
+              _loading = true;
+              _loadFailed = false;
+            });
+          },
+          onLoadStop: (controller, url) {
+            if (!mounted) {
+              return;
+            }
+            _rememberUrl(url);
+            setState(() {
+              _loading = false;
+              _progress = 1;
+            });
+            _syncNavigation(controller);
+          },
+          onProgressChanged: (controller, progress) {
+            if (!mounted) {
+              return;
+            }
+            setState(() => _progress = (progress / 100).clamp(0.0, 1.0));
+          },
+          onUpdateVisitedHistory: (controller, url, isReload) {
+            if (!mounted) {
+              return;
+            }
+            _rememberUrl(url);
+            _syncNavigation(controller);
+          },
+          onReceivedError: (controller, request, error) {
+            if (!mounted || request.isForMainFrame == false) {
+              return;
+            }
+            setState(() {
+              _loading = false;
+              _loadFailed = true;
+            });
+          },
+        ),
+        if (_loadFailed)
+          Positioned.fill(
+            child: ColoredBox(
+              color: context.colors.background,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        AppIcons.warningCircle,
+                        size: 40,
+                        color: context.colors.error,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        "This page didn't load",
+                        style: context.textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Check your connection or try the address again.',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: context.colors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      FilledButton.icon(
+                        onPressed: _reload,
+                        icon: const Icon(AppIcons.arrowClockwise, size: 18),
+                        label: const Text('Try again'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _UnsupportedWebView extends StatelessWidget {
+  const _UnsupportedWebView({required this.url, required this.onAdd});
+
+  final String url;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(AppIcons.wifiHigh, size: 44, color: colors.textSecondary),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                "This build can't show web pages inline",
+                style: context.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                url,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(AppIcons.plus, size: 18),
+                label: const Text('Add this link to library'),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'You can still type another address above and add that page.',
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InvalidLink extends StatelessWidget {
+  const _InvalidLink({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  AppIcons.linkSimple,
+                  size: 44,
+                  color: colors.textSecondary,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  "That link doesn't look right",
+                  style: context.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Paste an http or https address from the home screen.',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                FilledButton(onPressed: onClose, child: const Text('Go back')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
