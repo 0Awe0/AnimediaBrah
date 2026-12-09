@@ -15,6 +15,7 @@ import '../../../domain/repositories/library_repository.dart';
 import 'reader_providers.dart';
 import 'reader_settings.dart';
 import 'widgets/reader_error.dart';
+import 'widgets/reader_settings_sheet.dart';
 
 /// Full-screen reader entry point. Loads the saved chapter and sends it to the
 /// matching reader for its content type.
@@ -273,7 +274,9 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
       GlobalKey<_VerticalMangaViewState>();
 
   void _precacheAround(MangaContent content) {
-    if (widget.pageBuilder != null || !mounted) {
+    if (widget.pageBuilder != null ||
+        !mounted ||
+        !ref.read(readerSettingsProvider).preloadPages) {
       return;
     }
     for (var offset = -1; offset <= 2; offset++) {
@@ -396,6 +399,15 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => const ReaderSettingsSheet(),
+    );
   }
 
   void _openChapterList() {
@@ -757,6 +769,11 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                       settings.nightPages ? AppIcons.sun : AppIcons.moon,
                       size: 20,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Reader settings',
+                    onPressed: _openSettings,
+                    icon: const Icon(AppIcons.slidersHorizontal, size: 20),
                   ),
                   IconButton(
                     tooltip: 'Download chapter',

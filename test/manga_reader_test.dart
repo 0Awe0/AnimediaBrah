@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/core/storage/reader_settings_store.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
@@ -14,7 +15,20 @@ import 'package:animediabrah/domain/entities/library_entry.dart';
 import 'package:animediabrah/domain/services/chapter_content_service.dart';
 import 'package:animediabrah/features/reader/presentation/manga_reader_screen.dart';
 import 'package:animediabrah/features/reader/presentation/reader_providers.dart';
+import 'package:animediabrah/features/reader/presentation/reader_settings.dart';
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
+
+class _MemorySettingsStore extends ReaderSettingsStore {
+  ReaderSettings saved = const ReaderSettings();
+
+  @override
+  Future<ReaderSettings> load() async => saved;
+
+  @override
+  Future<void> save(ReaderSettings settings) async {
+    saved = settings;
+  }
+}
 
 class _FakeContentService extends ChapterContentService {
   _FakeContentService(this.content) : super(registry: ExtractorRegistry());
@@ -87,6 +101,7 @@ void main() {
   Future<void> pumpReader(
     WidgetTester tester, {
     ChapterContentService? service,
+    _MemorySettingsStore? store,
   }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1;
@@ -105,6 +120,9 @@ void main() {
       ProviderScope(
         overrides: [
           libraryRepositoryProvider.overrideWithValue(repository),
+          readerSettingsStoreProvider.overrideWithValue(
+            store ?? _MemorySettingsStore(),
+          ),
           chapterContentServiceProvider.overrideWithValue(
             service ?? _FakeContentService(content()),
           ),
@@ -169,6 +187,28 @@ void main() {
 
     expect(find.text('Chapter 2'), findsWidgets);
     expect(find.text('3 chapters'), findsOneWidget);
+  });
+
+  testWidgets('reader settings sheet changes the layout and persists', (
+    tester,
+  ) async {
+    final store = _MemorySettingsStore();
+    await pumpReader(tester, store: store);
+
+    await tester.tap(find.byTooltip('Reader settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reader settings'), findsOneWidget);
+    expect(find.text('Night pages'), findsOneWidget);
+
+    await tester.tap(find.text('Double page'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Change layout (Double page)'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.saved.mangaLayout, MangaLayout.double);
   });
 
   testWidgets('a loading failure shows a friendly retreat', (tester) async {
