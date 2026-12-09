@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,6 +70,39 @@ void main() {
 
     expect(find.byType(BrowserScreen), findsOneWidget);
     expect(find.text("This build can't show web pages inline"), findsOneWidget);
+  });
+
+  testWidgets('clipboard links are offered and open the browser', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        return {'text': 'Read this: https://example.com/from-clipboard!'};
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await bootToHome(tester);
+
+    expect(find.text('Link on your clipboard'), findsOneWidget);
+    expect(find.text('example.com/from-clipboard'), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BrowserScreen), findsOneWidget);
+    expect(find.text('https://example.com/from-clipboard'), findsWidgets);
   });
 
   testWidgets('preview covers explain themselves', (tester) async {

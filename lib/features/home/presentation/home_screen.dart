@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,13 +6,99 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/web_links.dart';
 import 'home_preview.dart';
+import 'widgets/clipboard_link_banner.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_hero_card.dart';
 import 'widgets/home_media_row.dart';
 import 'widgets/link_pill_bar.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
+  Uri? _clipboardUri;
+  String? _clipboardText;
+  String? _dismissedClipboardText;
+  bool _checkingClipboard = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkClipboard());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkClipboard();
+    }
+  }
+
+  /// Offers the first web link on the clipboard. Fails quietly: clipboard
+  /// access is optional and some platforms restrict it in the background.
+  Future<void> _checkClipboard() async {
+    if (_checkingClipboard) {
+      return;
+    }
+    _checkingClipboard = true;
+
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text?.trim() ?? '';
+      final uri = text.isEmpty ? null : webUriFromText(text);
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        if (uri == null || text == _dismissedClipboardText) {
+          _clipboardUri = null;
+          _clipboardText = null;
+        } else {
+          _clipboardUri = uri;
+          _clipboardText = text;
+        }
+      });
+    } catch (_) {
+      // Clipboard access is best-effort.
+    } finally {
+      _checkingClipboard = false;
+    }
+  }
+
+  void _openClipboardLink() {
+    final uri = _clipboardUri;
+    if (uri == null) {
+      return;
+    }
+
+    setState(() {
+      _dismissedClipboardText = _clipboardText;
+      _clipboardUri = null;
+      _clipboardText = null;
+    });
+    context.push(browseLocationFor(uri));
+  }
+
+  void _dismissClipboardLink() {
+    setState(() {
+      _dismissedClipboardText = _clipboardText;
+      _clipboardUri = null;
+      _clipboardText = null;
+    });
+  }
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -31,9 +118,7 @@ class HomeScreen extends ConsumerWidget {
       return;
     }
 
-    context.push(
-      Uri(path: '/browse', queryParameters: {'url': uri.toString()}).toString(),
-    );
+    context.push(browseLocationFor(uri));
   }
 
   void _handleItemTap(BuildContext context, HomeItem item) {
@@ -42,9 +127,10 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final feed = ref.watch(homeFeedProvider);
     final colors = context.colors;
+    final clipboardUri = _clipboardUri;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -75,6 +161,17 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (clipboardUri != null)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(side, AppSpacing.sm, side, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: ClipboardLinkBanner(
+                        uri: clipboardUri,
+                        onOpen: _openClipboardLink,
+                        onDismiss: _dismissClipboardLink,
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(side, AppSpacing.xl, side, 0),
                   sliver: SliverToBoxAdapter(

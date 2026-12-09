@@ -2,6 +2,7 @@ import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
+import '../core/platform/shared_link_service.dart';
 import '../data/repositories/drift_library_repository.dart';
 import '../domain/repositories/library_repository.dart';
 import '../domain/services/content_type_detector.dart';
@@ -34,4 +35,9 @@ final linkImportServiceProvider = Provider<LinkImportService>((ref) {
     detector: ref.watch(contentTypeDetectorProvider),
     repository: ref.watch(libraryRepositoryProvider),
   );
+});
+
+/// Android share-to-app bridge; a no-op elsewhere.
+final sharedLinkServiceProvider = Provider<SharedLinkService>((ref) {
+  return SharedLinkService();
 });

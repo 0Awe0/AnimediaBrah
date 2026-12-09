@@ -5,6 +5,7 @@ import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_controller.dart';
 import 'router.dart';
+import 'shared_link_listener.dart';
 
 /// Root widget. Theme and routing grow here in later phases.
 class AnimediaBrahApp extends ConsumerWidget {
@@ -26,6 +27,8 @@ class AnimediaBrahApp extends ConsumerWidget {
       themeAnimationDuration: AppMotion.standard,
       themeAnimationCurve: AppMotion.softCurve,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) =>
+          SharedLinkListener(child: child ?? const SizedBox.shrink()),
     );
   }
 }

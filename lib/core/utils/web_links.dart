@@ -24,3 +24,35 @@ Uri? normalizeWebUri(String input) {
 
   return uri;
 }
+
+/// Finds the first web address inside shared or copied text.
+///
+/// Sharing sheets and clipboards often include a title around the URL, so a
+/// plain [normalizeWebUri] is tried first and then a small URL scan.
+Uri? webUriFromText(String text) {
+  final direct = normalizeWebUri(text);
+  if (direct != null) {
+    return direct;
+  }
+
+  final match = RegExp(r'https?://[^\s<>"]+').firstMatch(text);
+  if (match == null) {
+    return null;
+  }
+
+  var candidate = match.group(0)!;
+  while (candidate.isNotEmpty &&
+      '.,;:!?)]}\'"'.contains(candidate[candidate.length - 1])) {
+    candidate = candidate.substring(0, candidate.length - 1);
+  }
+
+  return normalizeWebUri(candidate);
+}
+
+/// Route location for the in-app browser.
+String browseLocationFor(Uri uri) {
+  return Uri(
+    path: '/browse',
+    queryParameters: {'url': uri.toString()},
+  ).toString();
+}

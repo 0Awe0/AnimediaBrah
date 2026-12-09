@@ -41,4 +41,34 @@ void main() {
       expect(normalizeWebUri('https://'), isNull);
     });
   });
+
+  group('webUriFromText', () {
+    test('finds a link in shared text with punctuation around it', () {
+      expect(
+        webUriFromText('Look at this: https://example.com/story/1!'),
+        Uri.parse('https://example.com/story/1'),
+      );
+    });
+
+    test('keeps a bare link unchanged', () {
+      expect(
+        webUriFromText('example.com/story'),
+        Uri.parse('https://example.com/story'),
+      );
+    });
+
+    test('returns null when the text has no web address', () {
+      expect(webUriFromText('just a note'), isNull);
+      expect(webUriFromText('mailto:hi@example.com'), isNull);
+    });
+  });
+
+  group('browseLocationFor', () {
+    test('encodes the URL in the query string', () {
+      expect(
+        browseLocationFor(Uri.parse('https://example.com/a?b=c&d=e')),
+        '/browse?url=https%3A%2F%2Fexample.com%2Fa%3Fb%3Dc%26d%3De',
+      );
+    });
+  });
 }
