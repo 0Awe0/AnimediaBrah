@@ -59,6 +59,7 @@ class ExtractedPage {
     this.video,
     this.textContent,
     this.kindHint,
+    this.schemaTypes = const [],
   });
 
   final Uri url;
@@ -72,6 +73,10 @@ class ExtractedPage {
   final List<String> imageUrls;
   final ExtractedVideo? video;
   final String? textContent;
+
+  /// JSON-LD `@type` values found on the page, such as `VideoObject` or
+  /// `ComicStory`. Helps content-type detection without trusting one signal.
+  final List<String> schemaTypes;
 
   /// Set by site-specific extractors that already know the content type.
   final ExtractedKind? kindHint;

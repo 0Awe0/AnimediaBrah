@@ -171,6 +171,7 @@ class GenericHtmlExtractor implements ContentExtractor {
     final video = _videoFromJsonLd(jsonLd, base) ?? _video(document, base);
     final chapters = _chapters(document, base);
     final text = _text(document);
+    final schemaTypes = _schemaTypes(jsonLd);
 
     return ExtractedPage(
       url: base,
@@ -184,6 +185,7 @@ class GenericHtmlExtractor implements ContentExtractor {
       imageUrls: imageUrls,
       video: video,
       textContent: text,
+      schemaTypes: schemaTypes,
     );
   }
 
@@ -318,6 +320,19 @@ class GenericHtmlExtractor implements ContentExtractor {
       }
     }
     return null;
+  }
+
+  List<String> _schemaTypes(List<Map<String, Object?>> items) {
+    final types = <String>{};
+    for (final item in items) {
+      final value = item['@type'];
+      if (value is String) {
+        types.add(value);
+      } else if (value is List) {
+        types.addAll(value.whereType<String>());
+      }
+    }
+    return types.toList(growable: false);
   }
 
   // --- media -----------------------------------------------------------------

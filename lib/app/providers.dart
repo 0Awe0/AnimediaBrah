@@ -1,8 +1,10 @@
+import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
 import '../data/repositories/drift_library_repository.dart';
 import '../domain/repositories/library_repository.dart';
+import '../domain/services/content_type_detector.dart';
 
 /// Long-lived database handle. Closed when the root provider scope disposes.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -13,4 +15,14 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
   return DriftLibraryRepository(ref.watch(appDatabaseProvider));
+});
+
+/// Link extractors. Site-specific plugins register themselves here as they are
+/// added; the generic HTML parser is always the fallback.
+final extractorRegistryProvider = Provider<ExtractorRegistry>((ref) {
+  return ExtractorRegistry();
+});
+
+final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {
+  return const ContentTypeDetector();
 });
