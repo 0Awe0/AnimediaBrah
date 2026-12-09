@@ -20,9 +20,11 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 });
 
 /// Link extractors. Site-specific plugins register themselves here as they are
-/// added; the generic HTML parser is always the fallback.
+/// added; the generic HTML parser is always the fallback. The sample parser
+/// only claims the reserved `demo.animediabrah.example` host and shows where
+/// real plugins plug in.
 final extractorRegistryProvider = Provider<ExtractorRegistry>((ref) {
-  return ExtractorRegistry();
+  return ExtractorRegistry()..register(SampleSiteExtractor());
 });
 
 final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {

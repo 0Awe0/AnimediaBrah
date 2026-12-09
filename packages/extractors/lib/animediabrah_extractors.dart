@@ -13,3 +13,4 @@ export 'src/generic_extractor.dart' show GenericHtmlExtractor;
 export 'src/models.dart'
     show ExtractedChapter, ExtractedKind, ExtractedPage, ExtractedVideo;
 export 'src/registry.dart' show ExtractorRegistry;
+export 'src/sample_extractor.dart' show SampleSiteExtractor;

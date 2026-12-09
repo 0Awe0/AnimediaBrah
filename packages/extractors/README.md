@@ -9,6 +9,8 @@ sources and no content**: it only reads public pages the user provides.
 - `GenericHtmlExtractor` — fallback parser for public HTML.
 - `ExtractorRegistry` — picks the first plugin that claims a URL, else the
   generic parser.
+- `SampleSiteExtractor` — a complete walkthrough parser for the reserved
+  `demo.animediabrah.example` host.
 - `DioExtractorHttpClient` — Dio-based fetcher with friendly timeouts.
 - Typed models for pages, chapters, image lists, and video sources.
 
@@ -61,6 +63,11 @@ void register(ExtractorRegistry registry) {
 Register plugins once during app startup. The registry falls back to
 `GenericHtmlExtractor` for URLs no plugin claims.
 
+`SampleSiteExtractor` in `lib/src/sample_extractor.dart` is a full example:
+selectors, relative-link resolution, chapters, and page images. The repository
+guide at [`docs/EXTRACTORS.md`](../../docs/EXTRACTORS.md) walks through it, the
+`ExtractedPage` fields, and the offline `ExtractorHttpClient` test seam.
+
 ## Rules
 
 - Only public pages. No logins, paywalls, DRM, or rate-limit evasion.
@@ -70,6 +77,15 @@ Register plugins once during app startup. The registry falls back to
 
 ## Tests
 
+The sample parser's tests live in the app suite, so they can use the same fake
+HTTP client as the rest of the import pipeline:
+
 ```sh
-dart test
+flutter test test/sample_extractor_test.dart
+```
+
+The package still analyzes on its own:
+
+```sh
+dart analyze
 ```

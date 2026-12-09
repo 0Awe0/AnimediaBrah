@@ -84,6 +84,16 @@ packages/
   extractors/ # plugin interface + site parsers (phase 2)
 ```
 
+## Extractors
+
+Site parsers live in the local package `packages/extractors`. Each one is a
+`ContentExtractor` plugin; `ExtractorRegistry` picks the first plugin that
+claims a URL, otherwise the generic HTML parser handles the page. The package
+ships a complete walkthrough parser and no real sites.
+
+See [docs/EXTRACTORS.md](docs/EXTRACTORS.md) for the contract, the sample
+plugin, and how to register your own.
+
 ## Legal
 
 AnimediaBrah does not host, include, or recommend any content source. It opens
