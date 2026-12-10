@@ -12,11 +12,13 @@ class ReaderErrorScreen extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.onBack,
+    this.title = "Couldn't open that chapter",
   });
 
   final String message;
   final VoidCallback onRetry;
   final VoidCallback? onBack;
+  final String title;
 
   void _back(BuildContext context) {
     if (onBack != null) {
@@ -48,7 +50,7 @@ class ReaderErrorScreen extends StatelessWidget {
                   const AppLogo(size: 72),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
-                    "Couldn't open that chapter",
+                    title,
                     textAlign: TextAlign.center,
                     style: context.textTheme.titleLarge,
                   ),

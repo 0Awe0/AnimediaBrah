@@ -13,6 +13,7 @@ import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/entities/content_type.dart';
 import '../../../domain/repositories/library_repository.dart';
+import '../../player/presentation/anime_player_screen.dart';
 import 'novel_reader_screen.dart';
 import 'reader_providers.dart';
 import 'reader_settings.dart';
@@ -43,10 +44,7 @@ class ReaderLauncher extends ConsumerWidget {
         return switch (session.entry.type) {
           ContentType.manga => MangaReaderScreen(session: session),
           ContentType.novel => NovelReaderScreen(session: session),
-          ContentType.anime => _ReaderComingSoon(
-            session: session,
-            label: 'Anime player',
-          ),
+          ContentType.anime => AnimePlayerScreen(session: session),
         };
       },
     );
@@ -84,55 +82,6 @@ class _ReaderLoading extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReaderComingSoon extends StatelessWidget {
-  const _ReaderComingSoon({required this.session, required this.label});
-
-  final ReaderSession session;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => context.pop(),
-          icon: const Icon(AppIcons.arrowLeft),
-        ),
-        title: Text(session.entry.title),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppLogo(size: 64),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                '$label is on the way',
-                style: context.textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'This part of phase 3 lands in the next steps. Your chapter is '
-                'saved and ready.',
-                textAlign: TextAlign.center,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
