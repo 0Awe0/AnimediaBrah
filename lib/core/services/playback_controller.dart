@@ -69,5 +69,8 @@ abstract interface class PlaybackController {
 
   Future<void> setRate(double rate);
 
+  /// Selects an external subtitle file, or turns subtitles off with `null`.
+  Future<void> setSubtitle(Uri? url);
+
   Future<void> dispose();
 }

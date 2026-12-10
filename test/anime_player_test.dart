@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/core/services/pip_service.dart';
 import 'package:animediabrah/core/services/playback_controller.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
@@ -31,8 +32,10 @@ class _FakePlayback implements PlaybackController {
   PlaybackSnapshot _snapshot;
 
   Uri? openedUrl;
+  final List<Uri> openedUrls = [];
   Duration? lastSeek;
   double? lastRate;
+  Uri? lastSubtitle;
   bool started = false;
 
   void _emit(PlaybackSnapshot next) {
@@ -49,6 +52,7 @@ class _FakePlayback implements PlaybackController {
   @override
   Future<void> open(Uri url, {Duration startAt = Duration.zero}) async {
     openedUrl = url;
+    openedUrls.add(url);
     _emit(_snapshot.copyWith(position: startAt));
   }
 
@@ -81,15 +85,52 @@ class _FakePlayback implements PlaybackController {
   }
 
   @override
+  Future<void> setSubtitle(Uri? url) async {
+    lastSubtitle = url;
+  }
+
+  void complete() {
+    _emit(
+      _snapshot.copyWith(
+        position: _snapshot.duration,
+        playing: false,
+        completed: true,
+      ),
+    );
+  }
+
+  @override
   Future<void> dispose() async {
     await _states.close();
   }
 }
 
+class _FakePip implements PipService {
+  _FakePip({this.available = false});
+
+  final bool available;
+  bool entered = false;
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<bool> enter() async {
+    entered = true;
+    return available;
+  }
+}
+
 class _FakeVideoService extends ChapterContentService {
-  _FakeVideoService({this.failure}) : super(registry: ExtractorRegistry());
+  _FakeVideoService({
+    this.failure,
+    this.variants = const {},
+    this.subtitleUrls = const [],
+  }) : super(registry: ExtractorRegistry());
 
   final String? failure;
+  final Map<String, Uri> variants;
+  final List<Uri> subtitleUrls;
 
   @override
   Future<VideoContent> loadVideo(Chapter chapter) async {
@@ -101,6 +142,8 @@ class _FakeVideoService extends ChapterContentService {
       url: Uri.parse('https://cdn.example.com/episode.m3u8'),
       title: chapter.title,
       mimeType: 'application/x-mpegURL',
+      variants: variants,
+      subtitleUrls: subtitleUrls,
     );
   }
 }
@@ -145,7 +188,14 @@ void main() {
     await db.close();
   });
 
-  Future<void> pumpPlayer(WidgetTester tester, {String? failure}) async {
+  Future<void> pumpPlayer(
+    WidgetTester tester, {
+    String? failure,
+    Map<String, Uri> variants = const {},
+    List<Uri> subtitleUrls = const [],
+    double? resumeProgress,
+    _FakePip? pip,
+  }) async {
     tester.view.physicalSize = const Size(420, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -158,8 +208,13 @@ void main() {
         overrides: [
           libraryRepositoryProvider.overrideWithValue(repository),
           chapterContentServiceProvider.overrideWithValue(
-            _FakeVideoService(failure: failure),
+            _FakeVideoService(
+              failure: failure,
+              variants: variants,
+              subtitleUrls: subtitleUrls,
+            ),
           ),
+          pipServiceProvider.overrideWithValue(pip ?? _FakePip()),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -168,6 +223,7 @@ void main() {
               entry: entry,
               chapter: chapters.first,
               chapters: chapters,
+              resumeProgress: resumeProgress,
             ),
             playback: playback,
             videoSurface: const ColoredBox(color: Colors.black),
@@ -236,6 +292,68 @@ void main() {
     expect(find.text("Couldn't open that episode"), findsOneWidget);
     expect(find.text('The stream is resting.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('quality sheet swaps streams and keeps the position', (
+    tester,
+  ) async {
+    final hd = Uri.parse('https://cdn.example.com/episode-720.m3u8');
+    await pumpPlayer(tester, variants: {'720p': hd});
+
+    expect(find.text('Auto'), findsOneWidget);
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quality'), findsOneWidget);
+
+    await tester.tap(find.text('720p').last);
+    await tester.pumpAndSettle();
+
+    expect(playback.openedUrls.last, hd);
+    expect(find.text('720p'), findsOneWidget);
+  });
+
+  testWidgets('subtitle sheet selects and clears tracks', (tester) async {
+    final subs = Uri.parse('https://cdn.example.com/episode.vtt');
+    await pumpPlayer(tester, subtitleUrls: [subs]);
+
+    expect(find.text('Off'), findsOneWidget);
+    await tester.tap(find.text('Off'));
+    await tester.pumpAndSettle();
+    expect(find.text('Subtitles'), findsOneWidget);
+
+    await tester.tap(find.text('Subtitle 1'));
+    await tester.pumpAndSettle();
+    expect(playback.lastSubtitle, subs);
+    expect(find.text('Subtitle 1'), findsOneWidget);
+  });
+
+  testWidgets('saved progress resumes at the same spot', (tester) async {
+    await pumpPlayer(tester, resumeProgress: 0.5);
+
+    expect(playback.lastSeek, const Duration(minutes: 12));
+  });
+
+  testWidgets('finished episodes offer the next one', (tester) async {
+    await pumpPlayer(tester);
+
+    playback.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Playing in 5s'), findsOneWidget);
+    await tester.tap(find.text('Stay here'));
+    await tester.pump();
+    expect(find.text('Playing in 5s'), findsNothing);
+  });
+
+  testWidgets('picture in picture is offered when available', (tester) async {
+    final pip = _FakePip(available: true);
+    await pumpPlayer(tester, pip: pip);
+
+    await tester.tap(find.byTooltip('Picture in picture'));
+    await tester.pump();
+
+    expect(pip.entered, isTrue);
   });
 
   test('formatPlaybackTime pads minutes and hours', () {

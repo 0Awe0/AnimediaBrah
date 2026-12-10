@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/services/pip_service.dart';
 import '../../../core/services/playback_controller.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
@@ -15,6 +16,7 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../data/playback/media_kit_playback_controller.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/chapter_content.dart';
+import '../../../domain/repositories/library_repository.dart';
 import '../../reader/presentation/reader_providers.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
 
@@ -54,8 +56,20 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
 
   Timer? _hideTimer;
   Timer? _overlayTimer;
+  Timer? _saveTimer;
+  Timer? _nextTimer;
   String? _gestureLabel;
   double _brightness = 1;
+
+  String _qualityLabel = 'Auto';
+  Uri? _subtitleUrl;
+  String? _subtitleLabel;
+  int? _nextCountdown;
+  bool _completedHandled = false;
+  bool _resumeApplied = false;
+  bool _pipAvailable = false;
+  late final LibraryRepository _repository;
+  late final PipService _pip;
 
   double? _scrubValue;
   Duration? _seekPreview;
@@ -72,8 +86,14 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     _ownsPlayback = widget.playback == null;
     _playback = widget.playback ?? MediaKitPlaybackController();
     _snapshot = _playback.snapshot;
+    _repository = ref.read(libraryRepositoryProvider);
+    _pip = ref.read(pipServiceProvider);
     _states = _playback.states.listen(_onPlaybackState);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _persistProgress();
+    });
+    _checkPip();
     _load();
   }
 
@@ -81,12 +101,22 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   void dispose() {
     _hideTimer?.cancel();
     _overlayTimer?.cancel();
+    _saveTimer?.cancel();
+    _nextTimer?.cancel();
+    _persistProgress();
     unawaited(_states?.cancel());
     if (_ownsPlayback) {
       unawaited(_playback.dispose());
     }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
+  }
+
+  Future<void> _checkPip() async {
+    final available = await _pip.isAvailable();
+    if (mounted && available) {
+      setState(() => _pipAvailable = true);
+    }
   }
 
   Future<void> _load() async {
@@ -101,11 +131,16 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
           .loadVideo(widget.session.chapter);
       await _playback.open(content.url);
       await _playback.pause();
+      final subtitle = _subtitleUrl;
+      if (subtitle != null) {
+        await _playback.setSubtitle(subtitle);
+      }
       if (!mounted) {
         return;
       }
       setState(() {
         _content = content;
+        _qualityLabel = 'Auto';
         _loading = false;
       });
       _scheduleHide();
@@ -135,8 +170,110 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
       return;
     }
     setState(() => _snapshot = state);
+    _applyResume(state);
+    if (state.completed) {
+      _handleCompleted();
+    } else if (state.hasDuration &&
+        state.position < state.duration - const Duration(seconds: 2)) {
+      _completedHandled = false;
+    }
     if (state.playing && _showChrome) {
       _scheduleHide();
+    }
+  }
+
+  void _applyResume(PlaybackSnapshot state) {
+    if (_resumeApplied || !state.hasDuration) {
+      return;
+    }
+    final fraction = (widget.session.resumeProgress ?? 0).clamp(0.0, 1.0);
+    if (fraction <= 0.01) {
+      _resumeApplied = true;
+      return;
+    }
+    _resumeApplied = true;
+    final target = Duration(
+      milliseconds: (state.duration.inMilliseconds * fraction).round(),
+    );
+    unawaited(_playback.seek(target));
+    _showGesture('Resumed at ${formatPlaybackTime(target)}');
+  }
+
+  void _handleCompleted() {
+    if (_completedHandled) {
+      return;
+    }
+    _completedHandled = true;
+    _persistProgress(forceCompleted: true);
+    final next = widget.session.nextChapter;
+    if (next?.id == null) {
+      return;
+    }
+    setState(() => _nextCountdown = 5);
+    _nextTimer?.cancel();
+    _nextTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final remaining = (_nextCountdown ?? 1) - 1;
+      if (remaining <= 0) {
+        timer.cancel();
+        setState(() => _nextCountdown = null);
+        context.replace('/read/${next!.id}');
+        return;
+      }
+      setState(() => _nextCountdown = remaining);
+    });
+  }
+
+  void _cancelAutoNext() {
+    _nextTimer?.cancel();
+    setState(() {
+      _nextCountdown = null;
+      _completedHandled = true;
+    });
+  }
+
+  void _persistProgress({bool forceCompleted = false}) {
+    final libraryId = widget.session.entry.id;
+    final chapterId = widget.session.chapter.id;
+    if (libraryId == null || chapterId == null) {
+      return;
+    }
+    final snapshot = _snapshot;
+    if (!snapshot.hasDuration) {
+      return;
+    }
+    final fraction = snapshot.progress;
+    if (fraction <= 0 && !forceCompleted) {
+      return;
+    }
+    unawaited(
+      _saveProgress(
+        libraryId: libraryId,
+        chapterId: chapterId,
+        progress: forceCompleted ? 1 : fraction,
+        completed: forceCompleted || fraction >= 0.98,
+      ),
+    );
+  }
+
+  Future<void> _saveProgress({
+    required int libraryId,
+    required int chapterId,
+    required double progress,
+    required bool completed,
+  }) async {
+    try {
+      await _repository.saveProgress(
+        libraryId: libraryId,
+        chapterId: chapterId,
+        progress: progress,
+        completed: completed,
+      );
+    } catch (_) {
+      // The database can be gone when the player is torn down mid-save.
     }
   }
 
@@ -164,6 +301,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   Future<void> _togglePlay() async {
     if (_snapshot.playing) {
       await _playback.pause();
+      _persistProgress();
     } else {
       if (_snapshot.completed && _snapshot.hasDuration) {
         await _playback.seek(Duration.zero);
@@ -408,6 +546,146 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     );
   }
 
+  void _openQualitySheet() {
+    final content = _content;
+    if (content == null) {
+      return;
+    }
+    final options = <String, Uri>{'Auto': content.url, ...content.variants};
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Quality', style: context.textTheme.titleLarge),
+                const SizedBox(height: AppSpacing.sm),
+                for (final entry in options.entries)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.key),
+                    trailing: _qualityLabel == entry.key
+                        ? Icon(AppIcons.check, color: context.colors.primary)
+                        : null,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      if (_qualityLabel != entry.key) {
+                        unawaited(_selectQuality(entry.key, entry.value));
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _selectQuality(String label, Uri url) async {
+    final wasPlaying = _snapshot.playing;
+    final position = _snapshot.position;
+    setState(() => _qualityLabel = label);
+
+    try {
+      await _playback.open(url, startAt: position);
+      final subtitle = _subtitleUrl;
+      if (subtitle != null) {
+        await _playback.setSubtitle(subtitle);
+      }
+      if (wasPlaying) {
+        await _playback.play();
+      }
+      if (mounted) {
+        _showMessage('Streaming in $label');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage("Couldn't switch quality. Try another stream.");
+      }
+    }
+  }
+
+  void _openSubtitleSheet() {
+    final content = _content;
+    if (content == null) {
+      return;
+    }
+    final options = <String, Uri?>{
+      'Off': null,
+      for (var i = 0; i < content.subtitleUrls.length; i++)
+        'Subtitle ${i + 1}': content.subtitleUrls[i],
+    };
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Subtitles', style: context.textTheme.titleLarge),
+                const SizedBox(height: AppSpacing.sm),
+                if (content.subtitleUrls.isEmpty)
+                  Text(
+                    'This episode has no subtitle tracks.',
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                for (final entry in options.entries)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.key),
+                    trailing:
+                        _subtitleLabel ==
+                            (entry.value == null ? null : entry.key)
+                        ? Icon(AppIcons.check, color: context.colors.primary)
+                        : null,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      unawaited(_selectSubtitle(entry.key, entry.value));
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _selectSubtitle(String label, Uri? url) async {
+    setState(() {
+      _subtitleUrl = url;
+      _subtitleLabel = url == null ? null : label;
+    });
+    await _playback.setSubtitle(url);
+    if (mounted) {
+      _showMessage(url == null ? 'Subtitles off' : '$label on');
+    }
+  }
+
+  Future<void> _enterPip() async {
+    final entered = await _pip.enter();
+    if (entered || !mounted) {
+      return;
+    }
+    _showMessage('Picture in picture is not available right now.');
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -556,7 +834,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
               child: CircularProgressIndicator(strokeWidth: 3),
             ),
           ),
-        if (!_snapshot.playing && !_snapshot.buffering)
+        if (!_snapshot.playing &&
+            !_snapshot.buffering &&
+            _nextCountdown == null)
           Center(
             child: _PlayPauseButton(
               playing: false,
@@ -648,6 +928,13 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                         ],
                       ),
                     ),
+                    if (_pipAvailable)
+                      IconButton(
+                        tooltip: 'Picture in picture',
+                        color: Colors.white,
+                        onPressed: _enterPip,
+                        icon: const Icon(AppIcons.pictureInPicture),
+                      ),
                     PopupMenuButton<String>(
                       tooltip: 'More',
                       icon: const Icon(AppIcons.dotsThree, color: Colors.white),
@@ -657,11 +944,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                         } else if (value == 'speed') {
                           _openSpeedSheet();
                         } else if (value == 'quality') {
-                          _showMessage(
-                            'Quality switching arrives with subtitle support.',
-                          );
+                          _openQualitySheet();
                         } else if (value == 'subtitles') {
-                          _showMessage('Subtitles arrive in the next step.');
+                          _openSubtitleSheet();
                         }
                       },
                       itemBuilder: (context) => const [
@@ -702,7 +987,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
-                    AppSpacing.xl,
+                    AppSpacing.md,
                     AppSpacing.md,
                     AppSpacing.sm,
                   ),
@@ -719,53 +1004,76 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          activeTrackColor: colors.primary,
-                          inactiveTrackColor: Colors.white24,
-                          thumbColor: Colors.white,
-                          overlayColor: colors.primary.withValues(alpha: 0.18),
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 5,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _PlayerChip(
+                            icon: AppIcons.television,
+                            label: _qualityLabel,
+                            active: true,
+                            onTap: _openQualitySheet,
                           ),
-                          overlayShape: const RoundSliderOverlayShape(
-                            overlayRadius: 12,
+                          const SizedBox(width: AppSpacing.xs),
+                          _PlayerChip(
+                            icon: AppIcons.clock,
+                            label: '${_speedLabel(_snapshot.rate)}×',
+                            active: (_snapshot.rate - 1).abs() > 0.01,
+                            onTap: _openSpeedSheet,
                           ),
-                        ),
-                        child: Slider(
-                          value: displayPosition.inMilliseconds
-                              .toDouble()
-                              .clamp(0, sliderMax),
-                          max: sliderMax,
-                          onChangeStart: _onScrubStart,
-                          onChanged: _onScrubChanged,
-                          onChangeEnd: _onScrubEnd,
-                        ),
+                          const SizedBox(width: AppSpacing.xs),
+                          _PlayerChip(
+                            icon: AppIcons.subtitles,
+                            label: _subtitleLabel ?? 'Off',
+                            active: _subtitleLabel != null,
+                            onTap: _openSubtitleSheet,
+                          ),
+                        ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              formatPlaybackTime(displayPosition),
-                              style: context.textTheme.labelSmall?.copyWith(
-                                color: Colors.white70,
+                      Row(
+                        children: [
+                          Text(
+                            formatPlaybackTime(displayPosition),
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: Colors.white70,
+                            ),
+                          ),
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 3,
+                                activeTrackColor: colors.primary,
+                                inactiveTrackColor: Colors.white24,
+                                thumbColor: Colors.white,
+                                overlayColor: colors.primary.withValues(
+                                  alpha: 0.18,
+                                ),
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 5,
+                                ),
+                                overlayShape: const RoundSliderOverlayShape(
+                                  overlayRadius: 12,
+                                ),
+                              ),
+                              child: Slider(
+                                value: displayPosition.inMilliseconds
+                                    .toDouble()
+                                    .clamp(0, sliderMax),
+                                max: sliderMax,
+                                onChangeStart: _onScrubStart,
+                                onChanged: _onScrubChanged,
+                                onChangeEnd: _onScrubEnd,
                               ),
                             ),
-                            const Spacer(),
-                            Text(
-                              _snapshot.hasDuration
-                                  ? formatPlaybackTime(_snapshot.duration)
-                                  : '--:--',
-                              style: context.textTheme.labelSmall?.copyWith(
-                                color: Colors.white70,
-                              ),
+                          ),
+                          Text(
+                            _snapshot.hasDuration
+                                ? formatPlaybackTime(_snapshot.duration)
+                                : '--:--',
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: Colors.white70,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                       Row(
                         children: [
@@ -804,6 +1112,55 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
             ),
           ),
         ),
+        if (_nextCountdown != null)
+          Positioned.fill(
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                margin: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.88),
+                  borderRadius: AppRadii.cardRadius,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Up next',
+                      style: context.textTheme.labelMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      widget.session.nextChapter?.title ?? 'Next episode',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      'Playing in ${_nextCountdown}s',
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: Colors.white70,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _cancelAutoNext,
+                      child: const Text('Stay here'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -869,6 +1226,54 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PlayerChip extends StatelessWidget {
+  const _PlayerChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Material(
+      color: active ? colors.secondary : Colors.white12,
+      borderRadius: AppRadii.pillRadius,
+      child: InkWell(
+        borderRadius: AppRadii.pillRadius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 4,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: active ? Colors.black : Colors.white),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: context.textTheme.labelSmall?.copyWith(
+                  color: active ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

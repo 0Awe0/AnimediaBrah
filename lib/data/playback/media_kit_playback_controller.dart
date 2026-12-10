@@ -62,6 +62,11 @@ class MediaKitPlaybackController implements PlaybackController {
   Future<void> setRate(double rate) => _player.setRate(rate.clamp(0.25, 2.0));
 
   @override
+  Future<void> setSubtitle(Uri? url) => _player.setSubtitleTrack(
+    url == null ? SubtitleTrack.no() : SubtitleTrack.uri(url.toString()),
+  );
+
+  @override
   Future<void> dispose() async {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
