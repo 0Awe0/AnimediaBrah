@@ -9,11 +9,14 @@ import '../../../app/providers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/entities/content_type.dart';
 import '../../../domain/repositories/library_repository.dart';
+import 'novel_reader_screen.dart';
 import 'reader_providers.dart';
 import 'reader_settings.dart';
+import 'widgets/bookmarks_sheet.dart';
 import 'widgets/reader_error.dart';
 import 'widgets/reader_settings_sheet.dart';
 
@@ -39,10 +42,7 @@ class ReaderLauncher extends ConsumerWidget {
       data: (session) {
         return switch (session.entry.type) {
           ContentType.manga => MangaReaderScreen(session: session),
-          ContentType.novel => _ReaderComingSoon(
-            session: session,
-            label: 'Novel reader',
-          ),
+          ContentType.novel => NovelReaderScreen(session: session),
           ContentType.anime => _ReaderComingSoon(
             session: session,
             label: 'Anime player',
@@ -401,6 +401,68 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Bookmark? _bookmarkAtCurrentSpot(List<Bookmark> bookmarks) {
+    final chapterId = widget.session.chapter.id;
+    if (chapterId == null) {
+      return null;
+    }
+    for (final bookmark in bookmarks) {
+      if (bookmark.chapterId == chapterId &&
+          (bookmark.progress - _progress).abs() < 0.03) {
+        return bookmark;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _toggleBookmark(List<Bookmark> bookmarks) async {
+    final chapterId = widget.session.chapter.id;
+    if (chapterId == null) {
+      return;
+    }
+    final existing = _bookmarkAtCurrentSpot(bookmarks);
+
+    if (existing?.id != null) {
+      await _repository.deleteBookmark(existing!.id!);
+      ref.invalidate(bookmarksProvider(widget.session.entry.id!));
+      _showMessage('Bookmark removed');
+      return;
+    }
+
+    final content = _content;
+    await _repository.addBookmark(
+      BookmarkDraft(
+        libraryId: widget.session.entry.id!,
+        chapterId: chapterId,
+        progress: _progress,
+        preview: content == null
+            ? ''
+            : 'Page ${_currentIndex + 1} of ${content.pageCount}',
+      ),
+    );
+    ref.invalidate(bookmarksProvider(widget.session.entry.id!));
+    _showMessage('Bookmark saved');
+  }
+
+  void _openBookmarks() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return BookmarksSheet(
+          session: widget.session,
+          onOpenChapter: (chapterId) {
+            if (chapterId != widget.session.chapter.id) {
+              Navigator.of(sheetContext).pop();
+              context.replace('/read/$chapterId');
+            }
+          },
+        );
+      },
+    );
+  }
+
   void _openSettings() {
     showModalBottomSheet<void>(
       context: context,
@@ -524,6 +586,9 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     _vertical = settings.mangaLayout == MangaLayout.vertical;
     final colors = context.colors;
     final content = _content;
+    final bookmarks =
+        ref.watch(bookmarksProvider(widget.session.entry.id!)).asData?.value ??
+        const <Bookmark>[];
 
     return Scaffold(
       backgroundColor: const Color(0xFF0C0913),
@@ -569,7 +634,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                   ),
                 ),
               ),
-              _buildTopBar(settings, content),
+              _buildTopBar(settings, content, bookmarks),
               if (_showChrome) _buildToolbar(settings, content),
             ],
           ],
@@ -631,8 +696,13 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     };
   }
 
-  Widget _buildTopBar(ReaderSettings settings, MangaContent content) {
+  Widget _buildTopBar(
+    ReaderSettings settings,
+    MangaContent content,
+    List<Bookmark> bookmarks,
+  ) {
     final colors = context.colors;
+    final bookmarked = _bookmarkAtCurrentSpot(bookmarks) != null;
 
     return Positioned(
       top: 0,
@@ -694,9 +764,24 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                   ),
                 ),
                 IconButton(
+                  tooltip: bookmarked
+                      ? 'Remove bookmark'
+                      : 'Bookmark this spot',
+                  color: bookmarked ? colors.primary : null,
+                  onPressed: () => _toggleBookmark(bookmarks),
+                  icon: Icon(
+                    bookmarked ? AppIcons.bookmarks : AppIcons.bookmarkSimple,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Bookmark list',
+                  onPressed: _openBookmarks,
+                  icon: const Icon(AppIcons.listDashes),
+                ),
+                IconButton(
                   tooltip: 'Chapter list',
                   onPressed: _openChapterList,
-                  icon: const Icon(AppIcons.listDashes),
+                  icon: const Icon(AppIcons.list),
                 ),
               ],
             ),

@@ -38,8 +38,8 @@ void main() {
         );
   }
 
-  test('creates the library, chapter, and history tables', () async {
-    expect(db.schemaVersion, 1);
+  test('creates the library, chapter, history, and bookmark tables', () async {
+    expect(db.schemaVersion, 2);
 
     final rows = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -48,7 +48,12 @@ void main() {
 
     expect(
       names,
-      containsAll(['library_entries', 'chapters', 'history_entries']),
+      containsAll([
+        'library_entries',
+        'chapters',
+        'history_entries',
+        'bookmarks',
+      ]),
     );
   });
 

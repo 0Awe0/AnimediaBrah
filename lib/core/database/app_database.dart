@@ -74,7 +74,20 @@ typedef ContinueRecord = ({
   HistoryEntryRow history,
 });
 
-@DriftDatabase(tables: [LibraryEntries, Chapters, HistoryEntries])
+/// A saved spot inside a chapter.
+@DataClassName('BookmarkRow')
+class Bookmarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  IntColumn get chapterId =>
+      integer().references(Chapters, #id, onDelete: KeyAction.cascade)();
+  RealColumn get progress => real().withDefault(const Constant(0))();
+  TextColumn get preview => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DriftDatabase(tables: [LibraryEntries, Chapters, HistoryEntries, Bookmarks])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
@@ -87,11 +100,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) => migrator.createAll(),
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(bookmarks);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -290,5 +308,52 @@ class AppDatabase extends _$AppDatabase {
       await (update(chapters)..where((t) => t.libraryId.equals(libraryId)))
           .write(const ChaptersCompanion(readAt: Value(null)));
     });
+  }
+
+  // --- bookmarks -------------------------------------------------------------
+
+  Stream<List<BookmarkRow>> watchBookmarks(int libraryId) {
+    return (select(bookmarks)
+          ..where((t) => t.libraryId.equals(libraryId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .watch();
+  }
+
+  Future<List<BookmarkRow>> bookmarksFor(int libraryId) {
+    return (select(bookmarks)
+          ..where((t) => t.libraryId.equals(libraryId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+  }
+
+  /// Saves a bookmark, replacing any existing one at the same spot.
+  Future<void> addBookmark({
+    required int libraryId,
+    required int chapterId,
+    required double progress,
+    required String preview,
+  }) async {
+    final clamped = progress.clamp(0.0, 1.0);
+    await transaction(() async {
+      await (delete(bookmarks)..where(
+            (t) =>
+                t.chapterId.equals(chapterId) &
+                t.progress.isBetweenValues(clamped - 0.015, clamped + 0.015),
+          ))
+          .go();
+
+      await into(bookmarks).insert(
+        BookmarksCompanion.insert(
+          libraryId: libraryId,
+          chapterId: chapterId,
+          progress: Value(clamped),
+          preview: Value(preview),
+        ),
+      );
+    });
+  }
+
+  Future<void> deleteBookmark(int id) {
+    return (delete(bookmarks)..where((t) => t.id.equals(id))).go();
   }
 }

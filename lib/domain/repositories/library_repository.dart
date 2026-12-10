@@ -1,3 +1,4 @@
+import '../entities/bookmark.dart';
 import '../entities/chapter.dart';
 import '../entities/history_entry.dart';
 import '../entities/library_entry.dart';
@@ -48,4 +49,12 @@ abstract interface class LibraryRepository {
   Future<HistoryEntry?> latestHistoryFor(int libraryId);
 
   Future<void> clearHistoryFor(int libraryId);
+
+  Stream<List<Bookmark>> watchBookmarks(int libraryId);
+
+  Future<List<Bookmark>> bookmarksFor(int libraryId);
+
+  Future<void> addBookmark(BookmarkDraft bookmark);
+
+  Future<void> deleteBookmark(int id);
 }

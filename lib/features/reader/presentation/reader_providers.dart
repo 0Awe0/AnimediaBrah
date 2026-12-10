@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/history_entry.dart';
 import '../../../domain/entities/library_entry.dart';
@@ -81,4 +82,14 @@ final readerSessionProvider = FutureProvider.autoDispose
         chapters: chapters,
         resumeProgress: resume,
       );
+    });
+
+/// Bookmarks for one library entry, newest first.
+///
+/// A one-shot query rather than a stream: readers invalidate it after saving
+/// or deleting a bookmark, which keeps widget tests free of database
+/// subscription timers.
+final bookmarksProvider = FutureProvider.autoDispose
+    .family<List<Bookmark>, int>((ref, libraryId) {
+      return ref.watch(libraryRepositoryProvider).bookmarksFor(libraryId);
     });

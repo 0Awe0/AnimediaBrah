@@ -133,6 +133,61 @@ class ReaderSettingsSheet extends ConsumerWidget {
                       ],
                     ),
                     _Section(
+                      title: 'Novel reading',
+                      children: [
+                        _ChoiceChips<NovelTheme>(
+                          values: NovelTheme.values,
+                          selected: settings.novelTheme,
+                          label: (value) => value.label,
+                          onSelected: controller.setNovelTheme,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _ChoiceChips<NovelMode>(
+                          values: NovelMode.values,
+                          selected: settings.novelMode,
+                          label: (value) => value.label,
+                          onSelected: controller.setNovelMode,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _ChoiceChips<String>(
+                          values: const ['Nunito', 'Merriweather'],
+                          selected: settings.novelFontFamily,
+                          label: (value) => value,
+                          onSelected: controller.setNovelFontFamily,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        _SliderRow(
+                          label: 'Text size',
+                          valueLabel: '${settings.novelFontSize.round()} pt',
+                          value: settings.novelFontSize,
+                          min: 14,
+                          max: 28,
+                          divisions: 14,
+                          onChanged: controller.setNovelFontSize,
+                        ),
+                        _SliderRow(
+                          label: 'Line spacing',
+                          valueLabel: settings.novelLineHeight.toStringAsFixed(
+                            1,
+                          ),
+                          value: settings.novelLineHeight,
+                          min: 1.3,
+                          max: 2.2,
+                          divisions: 9,
+                          onChanged: controller.setNovelLineHeight,
+                        ),
+                        _SliderRow(
+                          label: 'Margins',
+                          valueLabel: '${settings.novelMargin.round()} px',
+                          value: settings.novelMargin,
+                          min: 12,
+                          max: 48,
+                          divisions: 12,
+                          onChanged: controller.setNovelMargin,
+                        ),
+                      ],
+                    ),
+                    _Section(
                       title: 'Reading',
                       children: [
                         _SwitchRow(
@@ -230,6 +285,64 @@ class _ChoiceChips<T> extends StatelessWidget {
             selected: value == selected,
             onSelected: (_) => onSelected(value),
           ),
+      ],
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+            Text(
+              valueLabel,
+              style: context.textTheme.labelSmall?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: valueLabel,
+          onChanged: onChanged,
+        ),
       ],
     );
   }

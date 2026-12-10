@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../core/database/app_database.dart';
+import '../../domain/entities/bookmark.dart';
 import '../../domain/entities/chapter.dart';
 import '../../domain/entities/history_entry.dart';
 import '../../domain/entities/library_entry.dart';
@@ -167,6 +168,32 @@ class DriftLibraryRepository implements LibraryRepository {
   @override
   Future<void> clearHistoryFor(int libraryId) => _db.clearHistoryFor(libraryId);
 
+  @override
+  Stream<List<Bookmark>> watchBookmarks(int libraryId) {
+    return _db
+        .watchBookmarks(libraryId)
+        .map((rows) => [for (final row in rows) _toBookmark(row)]);
+  }
+
+  @override
+  Future<List<Bookmark>> bookmarksFor(int libraryId) async {
+    final rows = await _db.bookmarksFor(libraryId);
+    return [for (final row in rows) _toBookmark(row)];
+  }
+
+  @override
+  Future<void> addBookmark(BookmarkDraft bookmark) {
+    return _db.addBookmark(
+      libraryId: bookmark.libraryId,
+      chapterId: bookmark.chapterId,
+      progress: bookmark.progress,
+      preview: bookmark.preview,
+    );
+  }
+
+  @override
+  Future<void> deleteBookmark(int id) => _db.deleteBookmark(id);
+
   LibraryEntry _toEntry(LibraryEntryRow row) {
     return LibraryEntry(
       id: row.id,
@@ -207,6 +234,17 @@ class DriftLibraryRepository implements LibraryRepository {
       progress: row.progress,
       completed: row.completed,
       updatedAt: row.updatedAt,
+    );
+  }
+
+  Bookmark _toBookmark(BookmarkRow row) {
+    return Bookmark(
+      id: row.id,
+      libraryId: row.libraryId,
+      chapterId: row.chapterId,
+      progress: row.progress,
+      preview: row.preview,
+      createdAt: row.createdAt,
     );
   }
 

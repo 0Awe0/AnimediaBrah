@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
+import 'package:animediabrah/domain/entities/bookmark.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
@@ -119,5 +120,56 @@ void main() {
 
     expect(await repository.findEntry(id), isNull);
     expect(await repository.chaptersFor(id), isEmpty);
+  });
+
+  test('bookmarks save, replace nearby spots, and delete', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.replaceChapters(id, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+    ]);
+    final chapter = (await repository.chaptersFor(id)).single;
+
+    await repository.addBookmark(
+      BookmarkDraft(
+        libraryId: id,
+        chapterId: chapter.id!,
+        progress: 0.25,
+        preview: 'Page 4',
+      ),
+    );
+    await repository.addBookmark(
+      BookmarkDraft(
+        libraryId: id,
+        chapterId: chapter.id!,
+        progress: 0.26,
+        preview: 'Page 5',
+      ),
+    );
+
+    final saved = await repository.bookmarksFor(id);
+    expect(saved, hasLength(1));
+    expect(saved.single.preview, 'Page 5');
+    expect(saved.single.progress, closeTo(0.26, 0.0001));
+
+    final streamed = await repository.watchBookmarks(id).first;
+    expect(streamed, hasLength(1));
+
+    await repository.deleteBookmark(saved.single.id!);
+    expect(await repository.bookmarksFor(id), isEmpty);
+  });
+
+  test('removing an entry removes its bookmarks', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.replaceChapters(id, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+    ]);
+    final chapter = (await repository.chaptersFor(id)).single;
+    await repository.addBookmark(
+      BookmarkDraft(libraryId: id, chapterId: chapter.id!, progress: 0.5),
+    );
+
+    await repository.deleteEntry(id);
+
+    expect(await repository.bookmarksFor(id), isEmpty);
   });
 }

@@ -43,6 +43,7 @@ dependencies:
   flutter_inappwebview: 6.2.0-beta.3
   animediabrah_extractors:
     path: packages/extractors
+  flutter_tts: ^4.2.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
