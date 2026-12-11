@@ -204,6 +204,27 @@ class DownloadManager {
     }
   }
 
+  /// Deletes the saved copy once a chapter is finished, when enabled.
+  Future<void> autoDeleteIfFinished(int? chapterId) async {
+    if (_disposed || chapterId == null) {
+      return;
+    }
+    try {
+      final preferences = await _preferences.load();
+      if (!preferences.autoDeleteFinished) {
+        return;
+      }
+      final task = await _repository.findForChapter(chapterId);
+      final id = task?.id;
+      if (id == null || task?.status != DownloadStatus.completed) {
+        return;
+      }
+      await remove(id);
+    } catch (_) {
+      // Auto-delete is a convenience, never a reason to interrupt reading.
+    }
+  }
+
   void dispose() {
     _disposed = true;
     for (final token in _cancellations.values) {

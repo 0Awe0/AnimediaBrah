@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,6 +126,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
   Timer? _saveTimer;
   bool _vertical = true;
   late final LibraryRepository _repository;
+  late final _downloads = ref.read(downloadManagerProvider);
 
   @override
   void initState() {
@@ -150,7 +152,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
 
     try {
       final content = await ref
-          .read(chapterContentServiceProvider)
+          .read(chapterMediaResolverProvider)
           .loadManga(widget.session.chapter);
       if (!mounted) {
         return;
@@ -307,6 +309,9 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
         completed: progress >= 0.98,
       ),
     );
+    if (progress >= 0.98 && widget.session.chapter.isDownloaded) {
+      unawaited(_downloads.autoDeleteIfFinished(chapterId));
+    }
   }
 
   void _toggleChrome() {
@@ -1279,37 +1284,53 @@ class _MangaPageState extends State<_MangaPage> {
   TapDownDetails? _doubleTapDetails;
 
   Widget _buildImage() {
-    return widget.pageBuilder?.call(context, widget.url, widget.fit) ??
-        Image.network(
-          widget.url.toString(),
-          fit: widget.fit,
-          alignment: Alignment.center,
-          width: widget.vertical ? double.infinity : null,
-          filterQuality: FilterQuality.medium,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) {
-              return child;
-            }
-            return ColoredBox(
-              color: context.colors.surfaceMuted,
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: progress.expectedTotalBytes == null
-                        ? null
-                        : progress.cumulativeBytesLoaded /
-                              progress.expectedTotalBytes!,
-                  ),
-                ),
+    final custom = widget.pageBuilder?.call(context, widget.url, widget.fit);
+    if (custom != null) {
+      return custom;
+    }
+
+    if (widget.url.scheme == 'file') {
+      return Image.file(
+        File(widget.url.toFilePath()),
+        fit: widget.fit,
+        alignment: Alignment.center,
+        width: widget.vertical ? double.infinity : null,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stackTrace) =>
+            _PageError(pageNumber: widget.pageNumber, total: widget.total),
+      );
+    }
+
+    return Image.network(
+      widget.url.toString(),
+      fit: widget.fit,
+      alignment: Alignment.center,
+      width: widget.vertical ? double.infinity : null,
+      filterQuality: FilterQuality.medium,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) {
+          return child;
+        }
+        return ColoredBox(
+          color: context.colors.surfaceMuted,
+          child: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: progress.expectedTotalBytes == null
+                    ? null
+                    : progress.cumulativeBytesLoaded /
+                          progress.expectedTotalBytes!,
               ),
-            );
-          },
-          errorBuilder: (context, error, stackTrace) =>
-              _PageError(pageNumber: widget.pageNumber, total: widget.total),
+            ),
+          ),
         );
+      },
+      errorBuilder: (context, error, stackTrace) =>
+          _PageError(pageNumber: widget.pageNumber, total: widget.total),
+    );
   }
 
   @override

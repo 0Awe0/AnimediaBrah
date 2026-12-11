@@ -19,6 +19,7 @@ import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/repositories/library_repository.dart';
 import '../../downloads/presentation/download_actions.dart';
+import '../../downloads/presentation/download_providers.dart';
 import '../../reader/presentation/reader_providers.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
 
@@ -48,6 +49,7 @@ enum _DragKind { none, seek, brightness, volume }
 class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   late final PlaybackController _playback;
   late final bool _ownsPlayback;
+  late final _downloads = ref.read(downloadManagerProvider);
   StreamSubscription<PlaybackSnapshot>? _states;
   PlaybackSnapshot _snapshot = const PlaybackSnapshot();
 
@@ -131,7 +133,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
 
     try {
       final content = await ref
-          .read(chapterContentServiceProvider)
+          .read(chapterMediaResolverProvider)
           .loadVideo(widget.session.chapter);
       await _playback.open(content.url);
       await _playback.pause();
@@ -276,6 +278,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
         progress: progress,
         completed: completed,
       );
+      if (completed && widget.session.chapter.isDownloaded) {
+        unawaited(_downloads.autoDeleteIfFinished(chapterId));
+      }
     } catch (_) {
       // The database can be gone when the player is torn down mid-save.
     }

@@ -50,6 +50,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
   int _pageIndex = 0;
   Timer? _saveTimer;
   late final LibraryRepository _repository;
+  late final _downloads = ref.read(downloadManagerProvider);
   late final TtsService _tts;
 
   @override
@@ -78,7 +79,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
 
     try {
       final content = await ref
-          .read(chapterContentServiceProvider)
+          .read(chapterMediaResolverProvider)
           .loadNovel(widget.session.chapter);
       if (!mounted) {
         return;
@@ -156,6 +157,9 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
         completed: _progress >= 0.98,
       ),
     );
+    if (_progress >= 0.98 && widget.session.chapter.isDownloaded) {
+      unawaited(_downloads.autoDeleteIfFinished(chapterId));
+    }
   }
 
   void _toggleChrome() {

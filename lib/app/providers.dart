@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
 import '../core/platform/shared_link_service.dart';
+import '../data/downloads/file_offline_content_store.dart';
+import '../data/repositories/drift_download_repository.dart';
 import '../data/repositories/drift_library_repository.dart';
+import '../domain/repositories/download_repository.dart';
 import '../domain/repositories/library_repository.dart';
 import '../domain/services/chapter_content_service.dart';
+import '../domain/services/chapter_media_resolver.dart';
 import '../domain/services/content_type_detector.dart';
 import '../domain/services/link_import_service.dart';
+import '../domain/services/offline_content_store.dart';
 import 'extractors.dart';
 
 /// Long-lived database handle. Closed when the root provider scope disposes.
@@ -35,6 +40,23 @@ final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {
 
 final chapterContentServiceProvider = Provider<ChapterContentService>((ref) {
   return ChapterContentService(registry: ref.watch(extractorRegistryProvider));
+});
+
+final downloadRepositoryProvider = Provider<DownloadRepository>((ref) {
+  return DriftDownloadRepository(ref.watch(appDatabaseProvider));
+});
+
+final offlineContentStoreProvider = Provider<OfflineContentStore>((ref) {
+  return FileOfflineContentStore(ref.watch(downloadRepositoryProvider));
+});
+
+/// Readers ask this resolver first for a saved copy, then for the network.
+final chapterMediaResolverProvider = Provider<ChapterMediaResolver>((ref) {
+  return ChapterMediaResolver(
+    online: ref.watch(chapterContentServiceProvider),
+    offline: (chapterId) =>
+        ref.read(offlineContentStoreProvider).forChapter(chapterId),
+  );
 });
 
 final linkImportServiceProvider = Provider<LinkImportService>((ref) {
