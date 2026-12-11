@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/services/cast_service.dart';
 import '../../../core/services/pip_service.dart';
 import '../../../core/services/playback_controller.dart';
 import '../../../core/theme/app_icons.dart';
@@ -70,6 +71,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   bool _pipAvailable = false;
   late final LibraryRepository _repository;
   late final PipService _pip;
+  late final CastService _cast;
 
   double? _scrubValue;
   Duration? _seekPreview;
@@ -88,6 +90,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     _snapshot = _playback.snapshot;
     _repository = ref.read(libraryRepositoryProvider);
     _pip = ref.read(pipServiceProvider);
+    _cast = ref.read(castServiceProvider);
     _states = _playback.states.listen(_onPlaybackState);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -686,6 +689,104 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     _showMessage('Picture in picture is not available right now.');
   }
 
+  Future<void> _openCastSheet() async {
+    final content = _content;
+    if (content == null) {
+      return;
+    }
+    await _cast.startDiscovery();
+    if (!mounted) {
+      return;
+    }
+
+    final selected = await showModalBottomSheet<CastDeviceInfo>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Cast to a device', style: context.textTheme.titleLarge),
+                const SizedBox(height: AppSpacing.sm),
+                StreamBuilder<List<CastDeviceInfo>>(
+                  stream: _cast.devices,
+                  builder: (context, snapshot) {
+                    final devices = snapshot.data ?? const <CastDeviceInfo>[];
+                    if (devices.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.md,
+                        ),
+                        child: Text(
+                          'Looking for Cast devices on your Wi-Fi network…',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: context.colors.textSecondary,
+                          ),
+                        ),
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final device in devices)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              AppIcons.broadcast,
+                              color: context.colors.primary,
+                            ),
+                            title: Text(device.name),
+                            onTap: () => Navigator.of(sheetContext).pop(device),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    await _cast.stopCasting();
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
+                  icon: const Icon(AppIcons.close),
+                  label: const Text('Stop casting'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    await _cast.stopDiscovery();
+    if (selected == null || !mounted) {
+      return;
+    }
+
+    try {
+      await _cast.connect(selected);
+      await _cast.cast(
+        content.url,
+        title: widget.session.entry.title,
+        subtitle: widget.session.chapter.title,
+        contentType: content.mimeType,
+      );
+      await _playback.pause();
+      if (mounted) {
+        _showMessage('Casting to ${selected.name}');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showMessage("Couldn't reach ${selected.name}. Try again.");
+      }
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -928,6 +1029,13 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                         ],
                       ),
                     ),
+                    if (_cast.isSupported)
+                      IconButton(
+                        tooltip: 'Cast',
+                        color: Colors.white,
+                        onPressed: _openCastSheet,
+                        icon: const Icon(AppIcons.broadcast),
+                      ),
                     if (_pipAvailable)
                       IconButton(
                         tooltip: 'Picture in picture',

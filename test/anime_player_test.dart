@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/core/services/cast_service.dart';
 import 'package:animediabrah/core/services/pip_service.dart';
 import 'package:animediabrah/core/services/playback_controller.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
@@ -105,6 +106,54 @@ class _FakePlayback implements PlaybackController {
   }
 }
 
+class _FakeCast implements CastService {
+  _FakeCast({this.supported = false, this.found = const []});
+
+  final bool supported;
+  final List<CastDeviceInfo> found;
+  CastDeviceInfo? connectedTo;
+  Uri? castUrl;
+  bool discoveryStarted = false;
+  bool discoveryStopped = false;
+  bool stoppedCasting = false;
+
+  @override
+  bool get isSupported => supported;
+
+  @override
+  Stream<List<CastDeviceInfo>> get devices => Stream.value(found);
+
+  @override
+  Future<void> startDiscovery() async {
+    discoveryStarted = true;
+  }
+
+  @override
+  Future<void> stopDiscovery() async {
+    discoveryStopped = true;
+  }
+
+  @override
+  Future<void> connect(CastDeviceInfo device) async {
+    connectedTo = device;
+  }
+
+  @override
+  Future<void> cast(
+    Uri url, {
+    required String title,
+    required String subtitle,
+    String? contentType,
+  }) async {
+    castUrl = url;
+  }
+
+  @override
+  Future<void> stopCasting() async {
+    stoppedCasting = true;
+  }
+}
+
 class _FakePip implements PipService {
   _FakePip({this.available = false});
 
@@ -195,6 +244,7 @@ void main() {
     List<Uri> subtitleUrls = const [],
     double? resumeProgress,
     _FakePip? pip,
+    _FakeCast? cast,
   }) async {
     tester.view.physicalSize = const Size(420, 860);
     tester.view.devicePixelRatio = 1;
@@ -215,6 +265,7 @@ void main() {
             ),
           ),
           pipServiceProvider.overrideWithValue(pip ?? _FakePip()),
+          castServiceProvider.overrideWithValue(cast ?? _FakeCast()),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -354,6 +405,26 @@ void main() {
     await tester.pump();
 
     expect(pip.entered, isTrue);
+  });
+
+  testWidgets('cast sheet finds a receiver and starts casting', (tester) async {
+    final cast = _FakeCast(
+      supported: true,
+      found: const [CastDeviceInfo(id: 'tv-1', name: 'Living Room')],
+    );
+    await pumpPlayer(tester, cast: cast);
+
+    await tester.tap(find.byTooltip('Cast'));
+    await tester.pumpAndSettle();
+    expect(cast.discoveryStarted, isTrue);
+    expect(find.text('Living Room'), findsOneWidget);
+
+    await tester.tap(find.text('Living Room'));
+    await tester.pumpAndSettle();
+
+    expect(cast.connectedTo?.name, 'Living Room');
+    expect(cast.castUrl, Uri.parse('https://cdn.example.com/episode.m3u8'));
+    expect(find.text('Casting to Living Room'), findsOneWidget);
   });
 
   test('formatPlaybackTime pads minutes and hours', () {

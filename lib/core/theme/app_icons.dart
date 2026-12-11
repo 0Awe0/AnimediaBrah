@@ -256,6 +256,11 @@ abstract final class AppIcons {
     fontFamily: 'Phosphor',
     matchTextDirection: true,
   );
+  static const IconData broadcast = IconData(
+    0xe0f2,
+    fontFamily: 'Phosphor',
+    matchTextDirection: true,
+  );
   static const IconData checkCircle = IconData(
     0xe184,
     fontFamily: 'Phosphor',
