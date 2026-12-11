@@ -13,7 +13,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter_content.dart';
+import '../../../domain/entities/download_task.dart';
 import '../../../domain/repositories/library_repository.dart';
+import '../../downloads/presentation/download_actions.dart';
+import '../../downloads/presentation/download_providers.dart';
 import 'novel_paginator.dart';
 import 'novel_palette.dart';
 import 'reader_providers.dart';
@@ -422,6 +425,19 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     );
   }
 
+  Future<void> _downloadChapter() async {
+    await enqueueChapterDownload(
+      ref,
+      entry: widget.session.entry,
+      chapter: widget.session.chapter,
+      onMessage: (message) {
+        if (mounted) {
+          _showMessage(message);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(readerSettingsProvider);
@@ -429,6 +445,9 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     final bookmarks =
         ref.watch(bookmarksProvider(widget.session.entry.id!)).asData?.value ??
         const <Bookmark>[];
+    final downloads =
+        ref.watch(downloadsProvider).asData?.value ?? const <DownloadTask>[];
+    final download = downloadForChapter(downloads, widget.session.chapter.id);
     final currentBookmark = _bookmarkAtCurrentSpot(bookmarks);
     final content = _content;
 
@@ -511,7 +530,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
             ),
             _buildTopBar(settings, palette, currentBookmark != null, bookmarks),
             if (_showChrome)
-              _buildToolbar(settings, palette, content, bookmarks),
+              _buildToolbar(settings, palette, content, bookmarks, download),
             if (_speaking)
               Positioned(
                 left: AppSpacing.lg,
@@ -652,6 +671,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
     NovelPalette palette,
     NovelContent content,
     List<Bookmark> bookmarks,
+    DownloadTask? download,
   ) {
     return Positioned(
       left: AppSpacing.sm,
@@ -670,63 +690,78 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                 horizontal: AppSpacing.xxs,
                 vertical: AppSpacing.xxs,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _toolButton(
-                    tooltip: 'Chapter list',
-                    icon: AppIcons.listDashes,
-                    palette: palette,
-                    onPressed: _openChapterList,
-                  ),
-                  _toolButton(
-                    tooltip: 'Smaller text',
-                    icon: AppIcons.textT,
-                    palette: palette,
-                    onPressed: () => _adjustFontSize(-1),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _toolButton(
+                      tooltip: 'Chapter list',
+                      icon: AppIcons.listDashes,
+                      palette: palette,
+                      onPressed: _openChapterList,
                     ),
-                    decoration: BoxDecoration(
-                      color: context.colors.primary,
-                      borderRadius: AppRadii.pillRadius,
+                    _toolButton(
+                      tooltip: 'Smaller text',
+                      icon: AppIcons.textT,
+                      palette: palette,
+                      onPressed: () => _adjustFontSize(-1),
                     ),
-                    child: Text(
-                      _pageLabel(settings),
-                      style: context.textTheme.labelMedium?.copyWith(
-                        color: context.colors.onPrimary,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colors.primary,
+                        borderRadius: AppRadii.pillRadius,
+                      ),
+                      child: Text(
+                        _pageLabel(settings),
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: context.colors.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  _toolButton(
-                    tooltip: 'Larger text',
-                    icon: AppIcons.plus,
-                    palette: palette,
-                    onPressed: () => _adjustFontSize(1),
-                  ),
-                  _toolButton(
-                    tooltip: 'Theme: ${settings.novelTheme.label}',
-                    icon: AppIcons.palette,
-                    palette: palette,
-                    onPressed: _cycleTheme,
-                  ),
-                  _toolButton(
-                    tooltip: _speaking ? 'Stop reading aloud' : 'Read aloud',
-                    icon: _speaking ? AppIcons.pause : AppIcons.speakerHigh,
-                    palette: palette,
-                    onPressed: _toggleSpeech,
-                  ),
-                  _toolButton(
-                    tooltip: 'Reader settings',
-                    icon: AppIcons.slidersHorizontal,
-                    palette: palette,
-                    onPressed: _openSettings,
-                  ),
-                ],
+                    _toolButton(
+                      tooltip: 'Larger text',
+                      icon: AppIcons.plus,
+                      palette: palette,
+                      onPressed: () => _adjustFontSize(1),
+                    ),
+                    _toolButton(
+                      tooltip: 'Theme: ${settings.novelTheme.label}',
+                      icon: AppIcons.palette,
+                      palette: palette,
+                      onPressed: _cycleTheme,
+                    ),
+                    _toolButton(
+                      tooltip: _speaking ? 'Stop reading aloud' : 'Read aloud',
+                      icon: _speaking ? AppIcons.pause : AppIcons.speakerHigh,
+                      palette: palette,
+                      onPressed: _toggleSpeech,
+                    ),
+                    _toolButton(
+                      tooltip: _downloadTooltip(download),
+                      icon: (download?.isComplete ?? false)
+                          ? AppIcons.checkCircle
+                          : AppIcons.download,
+                      palette: palette,
+                      onPressed: (download?.isComplete ?? false)
+                          ? () => _showMessage(
+                              'This chapter is saved for offline reading.',
+                            )
+                          : _downloadChapter,
+                    ),
+                    _toolButton(
+                      tooltip: 'Reader settings',
+                      icon: AppIcons.slidersHorizontal,
+                      palette: palette,
+                      onPressed: _openSettings,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -750,6 +785,17 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
       onPressed: onPressed,
       icon: Icon(icon, size: 19),
     );
+  }
+
+  String _downloadTooltip(DownloadTask? download) {
+    return switch (download?.status) {
+      null => 'Download chapter',
+      DownloadStatus.queued => 'Waiting to download',
+      DownloadStatus.downloading => 'Downloading…',
+      DownloadStatus.paused => 'Resume download',
+      DownloadStatus.completed => 'Saved offline',
+      DownloadStatus.failed => 'Retry download',
+    };
   }
 
   String _pageLabel(ReaderSettings settings) {

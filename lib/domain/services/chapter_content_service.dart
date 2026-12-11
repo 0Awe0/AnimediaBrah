@@ -2,12 +2,13 @@ import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 
 import '../entities/chapter.dart';
 import '../entities/chapter_content.dart';
+import 'offline_content_loader.dart';
 
 /// Turns a saved chapter into reader-ready content.
 ///
 /// Chapters store the page the user found, not the parsed media. This service
 /// asks the extractor registry to read that page again when the reader opens.
-class ChapterContentService {
+class ChapterContentService implements OfflineContentLoader {
   const ChapterContentService({required this.registry});
 
   final ExtractorRegistry registry;
@@ -22,6 +23,7 @@ class ChapterContentService {
     caseSensitive: false,
   );
 
+  @override
   Future<MangaContent> loadManga(Chapter chapter) async {
     final uri = _requireUrl(chapter);
 
@@ -46,6 +48,7 @@ class ChapterContentService {
     return MangaContent(pages: pages, title: page.title);
   }
 
+  @override
   Future<NovelContent> loadNovel(Chapter chapter) async {
     final uri = _requireUrl(chapter);
     final page = await _extract(uri);
@@ -61,6 +64,7 @@ class ChapterContentService {
     return NovelContent(text: text, title: page.title);
   }
 
+  @override
   Future<VideoContent> loadVideo(Chapter chapter) async {
     final uri = _requireUrl(chapter);
 

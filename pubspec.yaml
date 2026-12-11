@@ -48,6 +48,9 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
   flutter_chrome_cast: ^2.0.0
+  dio: 5.9.0
+  workmanager: 0.10.10
+  connectivity_plus: 7.3.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

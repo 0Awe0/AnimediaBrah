@@ -12,7 +12,10 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/entities/content_type.dart';
+import '../../../domain/entities/download_task.dart';
 import '../../../domain/repositories/library_repository.dart';
+import '../../downloads/presentation/download_actions.dart';
+import '../../downloads/presentation/download_providers.dart';
 import '../../player/presentation/anime_player_screen.dart';
 import 'novel_reader_screen.dart';
 import 'reader_providers.dart';
@@ -421,6 +424,19 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     );
   }
 
+  Future<void> _downloadChapter() async {
+    await enqueueChapterDownload(
+      ref,
+      entry: widget.session.entry,
+      chapter: widget.session.chapter,
+      onMessage: (message) {
+        if (mounted) {
+          _showMessage(message);
+        }
+      },
+    );
+  }
+
   void _openChapterList() {
     final colors = context.colors;
 
@@ -538,6 +554,9 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     final bookmarks =
         ref.watch(bookmarksProvider(widget.session.entry.id!)).asData?.value ??
         const <Bookmark>[];
+    final downloads =
+        ref.watch(downloadsProvider).asData?.value ?? const <DownloadTask>[];
+    final download = downloadForChapter(downloads, widget.session.chapter.id);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0C0913),
@@ -584,7 +603,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                 ),
               ),
               _buildTopBar(settings, content, bookmarks),
-              if (_showChrome) _buildToolbar(settings, content),
+              if (_showChrome) _buildToolbar(settings, content, download),
             ],
           ],
         ),
@@ -740,7 +759,11 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
     );
   }
 
-  Widget _buildToolbar(ReaderSettings settings, MangaContent content) {
+  Widget _buildToolbar(
+    ReaderSettings settings,
+    MangaContent content,
+    DownloadTask? download,
+  ) {
     final colors = context.colors;
 
     return Positioned(
@@ -760,68 +783,107 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                 horizontal: AppSpacing.xxs,
                 vertical: AppSpacing.xxs,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Chapter list',
-                    onPressed: _openChapterList,
-                    icon: const Icon(AppIcons.listDashes, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: 'Change layout (${settings.mangaLayout.label})',
-                    onPressed: _cycleLayout,
-                    icon: Icon(switch (settings.mangaLayout) {
-                      MangaLayout.vertical => AppIcons.arrowsVertical,
-                      MangaLayout.single => AppIcons.image,
-                      MangaLayout.double => AppIcons.squaresFour,
-                    }, size: 20),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Chapter list',
+                      onPressed: _openChapterList,
+                      icon: const Icon(AppIcons.listDashes, size: 20),
                     ),
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius: AppRadii.pillRadius,
+                    IconButton(
+                      tooltip: 'Change layout (${settings.mangaLayout.label})',
+                      onPressed: _cycleLayout,
+                      icon: Icon(switch (settings.mangaLayout) {
+                        MangaLayout.vertical => AppIcons.arrowsVertical,
+                        MangaLayout.single => AppIcons.image,
+                        MangaLayout.double => AppIcons.squaresFour,
+                      }, size: 20),
                     ),
-                    child: Text(
-                      _pageLabel(settings, content),
-                      style: context.textTheme.labelMedium?.copyWith(
-                        color: colors.onPrimary,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        borderRadius: AppRadii.pillRadius,
+                      ),
+                      child: Text(
+                        _pageLabel(settings, content),
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: colors.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: settings.nightPages ? 'Day pages' : 'Night pages',
-                    onPressed: () => ref
-                        .read(readerSettingsProvider.notifier)
-                        .setNightPages(!settings.nightPages),
-                    icon: Icon(
-                      settings.nightPages ? AppIcons.sun : AppIcons.moon,
-                      size: 20,
+                    IconButton(
+                      tooltip: settings.nightPages
+                          ? 'Day pages'
+                          : 'Night pages',
+                      onPressed: () => ref
+                          .read(readerSettingsProvider.notifier)
+                          .setNightPages(!settings.nightPages),
+                      icon: Icon(
+                        settings.nightPages ? AppIcons.sun : AppIcons.moon,
+                        size: 20,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Reader settings',
-                    onPressed: _openSettings,
-                    icon: const Icon(AppIcons.slidersHorizontal, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: 'Download chapter',
-                    onPressed: () =>
-                        _showMessage('Offline downloads arrive in phase 4.'),
-                    icon: const Icon(AppIcons.download, size: 20),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Reader settings',
+                      onPressed: _openSettings,
+                      icon: const Icon(AppIcons.slidersHorizontal, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: _downloadTooltip(download),
+                      onPressed: download?.isComplete ?? false
+                          ? () => _showMessage(
+                              'This chapter is saved for offline reading.',
+                            )
+                          : _downloadChapter,
+                      icon: (download?.isActive ?? false)
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                value: download!.progress > 0
+                                    ? download.progress
+                                    : null,
+                                color: colors.primary,
+                              ),
+                            )
+                          : Icon(
+                              download?.isComplete ?? false
+                                  ? AppIcons.checkCircle
+                                  : AppIcons.download,
+                              size: 20,
+                              color: download?.isComplete ?? false
+                                  ? colors.success
+                                  : null,
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _downloadTooltip(DownloadTask? download) {
+    return switch (download?.status) {
+      null => 'Download chapter',
+      DownloadStatus.queued => 'Waiting to download',
+      DownloadStatus.downloading => 'Downloading…',
+      DownloadStatus.paused => 'Resume download',
+      DownloadStatus.completed => 'Saved offline',
+      DownloadStatus.failed => 'Retry download',
+    };
   }
 
   String _pageLabel(ReaderSettings settings, MangaContent content) {

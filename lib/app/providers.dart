@@ -8,6 +8,7 @@ import '../domain/repositories/library_repository.dart';
 import '../domain/services/chapter_content_service.dart';
 import '../domain/services/content_type_detector.dart';
 import '../domain/services/link_import_service.dart';
+import 'extractors.dart';
 
 /// Long-lived database handle. Closed when the root provider scope disposes.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -25,7 +26,7 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 /// only claims the reserved `demo.animediabrah.example` host and shows where
 /// real plugins plug in.
 final extractorRegistryProvider = Provider<ExtractorRegistry>((ref) {
-  return ExtractorRegistry()..register(SampleSiteExtractor());
+  return createExtractorRegistry();
 });
 
 final contentTypeDetectorProvider = Provider<ContentTypeDetector>((ref) {

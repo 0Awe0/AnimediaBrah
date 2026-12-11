@@ -18,6 +18,7 @@ import '../../../data/playback/media_kit_playback_controller.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/repositories/library_repository.dart';
+import '../../downloads/presentation/download_actions.dart';
 import '../../reader/presentation/reader_providers.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
 
@@ -793,6 +794,19 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _downloadEpisode() async {
+    await enqueueChapterDownload(
+      ref,
+      entry: widget.session.entry,
+      chapter: widget.session.chapter,
+      onMessage: (message) {
+        if (mounted) {
+          _showMessage(message);
+        }
+      },
+    );
+  }
+
   void _goNextChapter() {
     final id = widget.session.nextChapter?.id;
     if (id == null) {
@@ -1055,6 +1069,8 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                           _openQualitySheet();
                         } else if (value == 'subtitles') {
                           _openSubtitleSheet();
+                        } else if (value == 'download') {
+                          _downloadEpisode();
                         }
                       },
                       itemBuilder: (context) => const [
@@ -1070,6 +1086,10 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                         PopupMenuItem(
                           value: 'subtitles',
                           child: Text('Subtitles'),
+                        ),
+                        PopupMenuItem(
+                          value: 'download',
+                          child: Text('Save episode offline'),
                         ),
                       ],
                     ),

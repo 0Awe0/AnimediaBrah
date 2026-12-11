@@ -13,9 +13,11 @@ import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/chapter_content.dart';
+import 'package:animediabrah/domain/entities/download_task.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
 import 'package:animediabrah/domain/services/chapter_content_service.dart';
+import 'package:animediabrah/features/downloads/presentation/download_providers.dart';
 import 'package:animediabrah/features/reader/presentation/novel_reader_screen.dart';
 import 'package:animediabrah/features/reader/presentation/reader_providers.dart';
 import 'package:animediabrah/features/reader/presentation/reader_settings.dart';
@@ -130,6 +132,9 @@ void main() {
       ProviderScope(
         overrides: [
           libraryRepositoryProvider.overrideWithValue(repository),
+          downloadsProvider.overrideWith(
+            (ref) => Stream.value(const <DownloadTask>[]),
+          ),
           readerSettingsStoreProvider.overrideWithValue(store),
           ttsServiceProvider.overrideWithValue(tts),
           chapterContentServiceProvider.overrideWithValue(

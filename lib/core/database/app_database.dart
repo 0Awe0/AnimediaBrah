@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 
 import '../../domain/entities/content_type.dart';
+import '../../domain/entities/download_task.dart';
 import '../storage/app_paths.dart';
 
 part 'app_database.g.dart';
@@ -87,7 +88,35 @@ class Bookmarks extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-@DriftDatabase(tables: [LibraryEntries, Chapters, HistoryEntries, Bookmarks])
+/// A queued or finished offline download.
+@DataClassName('DownloadRow')
+class Downloads extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  IntColumn get chapterId =>
+      integer().references(Chapters, #id, onDelete: KeyAction.cascade)();
+  TextColumn get entryTitle => text()();
+  TextColumn get chapterTitle => text()();
+  TextColumn get type => textEnum<ContentType>()();
+  TextColumn get status => textEnum<DownloadStatus>()();
+  RealColumn get progress => real().withDefault(const Constant(0))();
+  IntColumn get bytesDownloaded => integer().withDefault(const Constant(0))();
+  IntColumn get bytesTotal => integer().nullable()();
+  TextColumn get directory => text().nullable()();
+  TextColumn get error => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {chapterId},
+  ];
+}
+
+@DriftDatabase(
+  tables: [LibraryEntries, Chapters, HistoryEntries, Bookmarks, Downloads],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
@@ -100,7 +129,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -108,6 +137,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
         await migrator.createTable(bookmarks);
+      }
+      if (from < 3) {
+        await migrator.createTable(downloads);
       }
     },
     beforeOpen: (details) async {
@@ -355,5 +387,84 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteBookmark(int id) {
     return (delete(bookmarks)..where((t) => t.id.equals(id))).go();
+  }
+
+  // --- downloads -------------------------------------------------------------
+
+  Stream<List<DownloadRow>> watchDownloads() {
+    return (select(downloads)..orderBy([
+          (t) => OrderingTerm.asc(t.createdAt),
+          (t) => OrderingTerm.asc(t.id),
+        ]))
+        .watch();
+  }
+
+  Future<List<DownloadRow>> downloadsOnce() => (select(
+    downloads,
+  )..orderBy([(t) => OrderingTerm.asc(t.createdAt)])).get();
+
+  Future<DownloadRow?> downloadById(int id) {
+    return (select(downloads)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<DownloadRow?> downloadForChapter(int chapterId) {
+    return (select(
+      downloads,
+    )..where((t) => t.chapterId.equals(chapterId))).getSingleOrNull();
+  }
+
+  Future<int> insertDownload(DownloadsCompanion download) =>
+      into(downloads).insert(download);
+
+  Future<void> updateDownload(int id, DownloadsCompanion changes) {
+    return (update(downloads)..where((t) => t.id.equals(id))).write(changes);
+  }
+
+  Future<void> deleteDownload(int id) {
+    return (delete(downloads)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// The oldest queued download, if any.
+  Future<DownloadRow?> nextQueuedDownload() {
+    return (select(downloads)
+          ..where((t) => t.status.equalsValue(DownloadStatus.queued))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  /// Atomically claims a queued download so only one worker runs it.
+  Future<bool> claimDownload(int id) async {
+    final changed =
+        await (update(downloads)..where(
+              (t) =>
+                  t.id.equals(id) & t.status.equalsValue(DownloadStatus.queued),
+            ))
+            .write(
+              DownloadsCompanion(
+                status: const Value(DownloadStatus.downloading),
+                progress: const Value(0),
+                bytesDownloaded: const Value(0),
+                bytesTotal: const Value(null),
+                error: const Value(null),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
+    return changed > 0;
+  }
+
+  /// A process can die mid-download; queued means "try again on next start".
+  Future<void> resetInterruptedDownloads() {
+    return (update(
+      downloads,
+    )..where((t) => t.status.equalsValue(DownloadStatus.downloading))).write(
+      DownloadsCompanion(
+        status: const Value(DownloadStatus.queued),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
   }
 }

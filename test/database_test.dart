@@ -1,8 +1,10 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
+import 'package:animediabrah/domain/entities/download_task.dart';
 
 void main() {
   late AppDatabase db;
@@ -38,24 +40,28 @@ void main() {
         );
   }
 
-  test('creates the library, chapter, history, and bookmark tables', () async {
-    expect(db.schemaVersion, 2);
+  test(
+    'creates the library, chapter, history, bookmark, and download tables',
+    () async {
+      expect(db.schemaVersion, 3);
 
-    final rows = await db
-        .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
-        .get();
-    final names = rows.map((row) => row.read<String>('name')).toSet();
+      final rows = await db
+          .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .get();
+      final names = rows.map((row) => row.read<String>('name')).toSet();
 
-    expect(
-      names,
-      containsAll([
-        'library_entries',
-        'chapters',
-        'history_entries',
-        'bookmarks',
-      ]),
-    );
-  });
+      expect(
+        names,
+        containsAll([
+          'library_entries',
+          'chapters',
+          'history_entries',
+          'bookmarks',
+          'downloads',
+        ]),
+      );
+    },
+  );
 
   test('stores entries and toggles favorites', () async {
     final id = await addEntry();
@@ -172,6 +178,16 @@ void main() {
       chapterId: chapterId,
       progress: 0.8,
     );
+    await db.insertDownload(
+      DownloadsCompanion.insert(
+        libraryId: libraryId,
+        chapterId: chapterId,
+        entryTitle: 'Sakura Static',
+        chapterTitle: 'Chapter 1',
+        type: ContentType.manga,
+        status: DownloadStatus.queued,
+      ),
+    );
 
     await db.deleteEntry(libraryId);
 
@@ -179,5 +195,48 @@ void main() {
     expect(await db.chaptersFor(libraryId), isEmpty);
     expect(await db.watchHistory().first, isEmpty);
     expect(await db.watchContinue().first, isEmpty);
+    expect(await db.downloadsOnce(), isEmpty);
+  });
+
+  test('queues, claims, and resets downloads safely', () async {
+    final libraryId = await addEntry();
+    final chapterId = await addChapter(libraryId, 'Chapter 1', 0);
+    final id = await db.insertDownload(
+      DownloadsCompanion.insert(
+        libraryId: libraryId,
+        chapterId: chapterId,
+        entryTitle: 'Sakura Static',
+        chapterTitle: 'Chapter 1',
+        type: ContentType.manga,
+        status: DownloadStatus.queued,
+      ),
+    );
+
+    final queued = await db.nextQueuedDownload();
+    expect(queued!.id, id);
+
+    expect(await db.claimDownload(id), isTrue);
+    expect(await db.claimDownload(id), isFalse);
+
+    var row = await db.downloadById(id);
+    expect(row!.status, DownloadStatus.downloading);
+
+    await db.updateDownload(
+      id,
+      const DownloadsCompanion(
+        progress: Value(0.4),
+        bytesDownloaded: Value(4096),
+      ),
+    );
+    row = await db.downloadById(id);
+    expect(row!.progress, 0.4);
+    expect(row.bytesDownloaded, 4096);
+
+    await db.resetInterruptedDownloads();
+    row = await db.downloadById(id);
+    expect(row!.status, DownloadStatus.queued);
+
+    await db.deleteDownload(id);
+    expect(await db.downloadById(id), isNull);
   });
 }
