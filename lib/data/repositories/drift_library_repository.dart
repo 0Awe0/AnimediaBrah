@@ -90,6 +90,13 @@ class DriftLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Stream<List<Chapter>> watchAllChapters() {
+    return _db.watchAllChapters().map(
+      (rows) => [for (final row in rows) _toChapter(row)],
+    );
+  }
+
+  @override
   Future<List<Chapter>> chaptersFor(int libraryId) async {
     final rows = await _db.chaptersFor(libraryId);
     return [for (final row in rows) _toChapter(row)];

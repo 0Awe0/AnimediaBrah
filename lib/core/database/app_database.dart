@@ -214,6 +214,16 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  /// Every chapter across the library, ordered by title and position. Library
+  /// screens use this to count, badge, and sort without one query per title.
+  Stream<List<ChapterRow>> watchAllChapters() {
+    return (select(chapters)..orderBy([
+          (t) => OrderingTerm.asc(t.libraryId),
+          (t) => OrderingTerm.asc(t.position),
+        ]))
+        .watch();
+  }
+
   Future<ChapterRow?> chapterById(int id) {
     return (select(chapters)..where((t) => t.id.equals(id))).getSingleOrNull();
   }

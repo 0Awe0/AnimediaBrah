@@ -26,6 +26,9 @@ abstract interface class LibraryRepository {
 
   Stream<List<Chapter>> watchChapters(int libraryId);
 
+  /// Every chapter in the library, for overview counts and offline badges.
+  Stream<List<Chapter>> watchAllChapters();
+
   Future<List<Chapter>> chaptersFor(int libraryId);
 
   Future<Chapter?> findChapter(int chapterId);

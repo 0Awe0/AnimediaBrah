@@ -122,6 +122,31 @@ void main() {
     expect(await repository.chaptersFor(id), isEmpty);
   });
 
+  test('streams chapters across every library entry', () async {
+    final first = await repository.saveEntry(entry);
+    final second = await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Sakura Static',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/manga/sakura',
+      ),
+    );
+    await repository.replaceChapters(first, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+      ChapterDraft(title: 'Episode 2', number: '2'),
+    ]);
+    await repository.replaceChapters(second, const [
+      ChapterDraft(title: 'Chapter 1', number: '1'),
+    ]);
+
+    final chapters = await repository.watchAllChapters().first;
+    expect(chapters, hasLength(3));
+    expect(chapters.map((chapter) => chapter.libraryId).toSet(), {
+      first,
+      second,
+    });
+  });
+
   test('bookmarks save, replace nearby spots, and delete', () async {
     final id = await repository.saveEntry(entry);
     await repository.replaceChapters(id, const [

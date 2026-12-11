@@ -1,19 +1,44 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/app.dart';
+import 'package:animediabrah/app/providers.dart';
+import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
+import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/features/shell/presentation/widgets/app_sidebar.dart';
 import 'package:animediabrah/features/shell/presentation/widgets/pill_bottom_nav.dart';
 
-Future<void> bootIntoShell(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
-  await tester.pump(AppMotion.splash);
-  await tester.pumpAndSettle();
-}
-
 void main() {
+  late AppDatabase db;
+  late DriftLibraryRepository repository;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = DriftLibraryRepository(db);
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> bootIntoShell(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [libraryRepositoryProvider.overrideWithValue(repository)],
+        child: const AnimediaBrahApp(),
+      ),
+    );
+    await tester.pump(AppMotion.splash);
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmounts the app so Drift's stream cleanup timers can run.
+  Future<void> closeShell(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+
   testWidgets('phone layout uses the floating pill nav', (tester) async {
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
@@ -30,8 +55,9 @@ void main() {
     expect(find.text('AnimediaBrah'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-library')));
-    await tester.pumpAndSettle();
-    expect(find.text('Your library will live here'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Your library is cozy and quiet'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-downloads')));
     await tester.pumpAndSettle();
@@ -44,6 +70,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-home')));
     await tester.pumpAndSettle();
     expect(find.byType(PillBottomNav), findsOneWidget);
+
+    await closeShell(tester);
   });
 
   testWidgets('wide layout uses the labelled sidebar', (tester) async {
@@ -62,5 +90,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-downloads')));
     await tester.pumpAndSettle();
     expect(find.text('Nothing downloaded yet'), findsOneWidget);
+
+    await closeShell(tester);
   });
 }

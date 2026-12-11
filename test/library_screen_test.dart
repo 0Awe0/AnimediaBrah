@@ -1,0 +1,165 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:animediabrah/app/providers.dart';
+import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/core/theme/app_icons.dart';
+import 'package:animediabrah/core/theme/app_theme.dart';
+import 'package:animediabrah/data/repositories/drift_library_repository.dart';
+import 'package:animediabrah/domain/entities/chapter.dart';
+import 'package:animediabrah/domain/entities/content_type.dart';
+import 'package:animediabrah/domain/entities/library_entry.dart';
+import 'package:animediabrah/features/library/presentation/library_screen.dart';
+
+void main() {
+  late AppDatabase db;
+  late DriftLibraryRepository repository;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = DriftLibraryRepository(db);
+
+    final mangaId = await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Sakura Static',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/sakura',
+        category: 'Romance',
+        tags: ['school'],
+        isFavorite: true,
+      ),
+    );
+    await repository.replaceChapters(mangaId, const [
+      ChapterDraft(title: 'Chapter 1', number: '1'),
+      ChapterDraft(title: 'Chapter 2', number: '2'),
+    ]);
+    final mangaChapters = await repository.chaptersFor(mangaId);
+    await repository.saveProgress(
+      libraryId: mangaId,
+      chapterId: mangaChapters.first.id!,
+      progress: 0.5,
+    );
+    await repository.setChapterDownloaded(mangaChapters.last.id!, true);
+
+    final novelId = await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Lantern Letters',
+        type: ContentType.novel,
+        sourceUrl: 'https://example.com/lantern',
+        category: 'Cozy',
+        tags: ['letters'],
+      ),
+    );
+    await repository.replaceChapters(novelId, const [
+      ChapterDraft(title: 'Chapter 1', number: '1'),
+    ]);
+
+    final animeId = await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Night Signal',
+        type: ContentType.anime,
+        sourceUrl: 'https://example.com/signal',
+        category: 'Mystery',
+        isAdult: true,
+      ),
+    );
+    await repository.replaceChapters(animeId, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+    ]);
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> pumpLibrary(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [libraryRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(theme: AppTheme.dark(), home: const LibraryScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  /// Unmounts the screen and lets Drift's stream cleanup timers run.
+  Future<void> closeLibrary(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+
+  testWidgets('shows titles with offline, adult, and progress badges', (
+    tester,
+  ) async {
+    await pumpLibrary(tester);
+
+    expect(find.text('Library'), findsOneWidget);
+    expect(find.text('3 titles'), findsOneWidget);
+    expect(find.text('Sakura Static'), findsOneWidget);
+    expect(find.text('Lantern Letters'), findsOneWidget);
+    expect(find.text('Night Signal'), findsOneWidget);
+
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('18+'), findsOneWidget);
+    expect(find.text('Reading Chapter 1 · 50%'), findsOneWidget);
+    expect(find.byIcon(AppIcons.heart), findsOneWidget);
+
+    await closeLibrary(tester);
+  });
+
+  testWidgets('tabs narrow the grid by content type', (tester) async {
+    await pumpLibrary(tester);
+
+    await tester.tap(find.byKey(const Key('library-tab-manga')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Sakura Static'), findsOneWidget);
+    expect(find.text('Lantern Letters'), findsNothing);
+    expect(find.text('Night Signal'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('library-tab-novels')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Sakura Static'), findsNothing);
+    expect(find.text('Lantern Letters'), findsOneWidget);
+
+    await closeLibrary(tester);
+  });
+
+  testWidgets('filters can be applied and cleared', (tester) async {
+    await pumpLibrary(tester);
+
+    await tester.tap(find.byKey(const Key('library-filter-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Filter library'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('library-filter-downloaded')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('library-filter-apply')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Sakura Static'), findsOneWidget);
+    expect(find.text('Lantern Letters'), findsNothing);
+    expect(find.text('Night Signal'), findsNothing);
+    expect(find.text('3 titles · 1 shown'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('library-clear-filters')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Sakura Static'), findsOneWidget);
+    expect(find.text('Lantern Letters'), findsOneWidget);
+    expect(find.text('Night Signal'), findsOneWidget);
+
+    await closeLibrary(tester);
+  });
+}
