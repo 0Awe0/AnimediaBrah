@@ -12,6 +12,7 @@ coverage/
 # Generated platform tooling output
 ios/Flutter/.last_build_id
 android/.gradle/
+android/.kotlin/
 android/captures/
 android/local.properties
 windows/flutter/ephemeral/
@@ -59,6 +60,7 @@ android/app/release/
 key.properties
 *.pem
 *.p12
+*.pfx
 secrets/
 
 # --- Local project notes ----------------------------------------------------
