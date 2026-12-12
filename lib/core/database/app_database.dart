@@ -77,6 +77,9 @@ typedef ContinueRecord = ({
   HistoryEntryRow history,
 });
 
+/// A collection plus how many titles are on its shelf.
+typedef CollectionWithCount = ({CollectionRow collection, int itemCount});
+
 /// A saved spot inside a chapter.
 @DataClassName('BookmarkRow')
 class Bookmarks extends Table {
@@ -116,8 +119,44 @@ class Downloads extends Table {
   ];
 }
 
+/// A user-made shelf that groups library titles into a reading list.
+@DataClassName('CollectionRow')
+class Collections extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {name},
+  ];
+}
+
+/// Which titles belong to which collection.
+@DataClassName('CollectionMembershipRow')
+class CollectionEntries extends Table {
+  IntColumn get collectionId =>
+      integer().references(Collections, #id, onDelete: KeyAction.cascade)();
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {collectionId, libraryId};
+}
+
 @DriftDatabase(
-  tables: [LibraryEntries, Chapters, HistoryEntries, Bookmarks, Downloads],
+  tables: [
+    LibraryEntries,
+    Chapters,
+    HistoryEntries,
+    Bookmarks,
+    Downloads,
+    Collections,
+    CollectionEntries,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
@@ -131,7 +170,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -149,6 +188,10 @@ class AppDatabase extends _$AppDatabase {
           libraryEntries,
           libraryEntries.newChapterCount,
         );
+      }
+      if (from < 5) {
+        await migrator.createTable(collections);
+        await migrator.createTable(collectionEntries);
       }
     },
     beforeOpen: (details) async {
@@ -380,6 +423,102 @@ class AppDatabase extends _$AppDatabase {
       await (update(chapters)..where((t) => t.libraryId.equals(libraryId)))
           .write(const ChaptersCompanion(readAt: Value(null)));
     });
+  }
+
+  Future<void> deleteHistoryEntry(int libraryId, int chapterId) async {
+    await transaction(() async {
+      await (delete(historyEntries)..where(
+            (t) =>
+                t.libraryId.equals(libraryId) & t.chapterId.equals(chapterId),
+          ))
+          .go();
+
+      await (update(chapters)..where((t) => t.id.equals(chapterId))).write(
+        const ChaptersCompanion(readAt: Value(null)),
+      );
+    });
+  }
+
+  Future<void> clearAllHistory() async {
+    await transaction(() async {
+      await delete(historyEntries).go();
+      await update(chapters)
+          .write(const ChaptersCompanion(readAt: Value(null)));
+    });
+  }
+
+  // --- collections -----------------------------------------------------------
+
+  Stream<List<CollectionWithCount>> watchCollections() {
+    final itemCount = collectionEntries.libraryId.count();
+    final query = select(collections).join([
+      leftOuterJoin(
+        collectionEntries,
+        collectionEntries.collectionId.equalsExp(collections.id),
+      ),
+    ]);
+    query.addColumns([itemCount]);
+    query.groupBy([collections.id]);
+    query.orderBy([
+      OrderingTerm.asc(collections.createdAt),
+      OrderingTerm.asc(collections.name),
+    ]);
+
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          (
+            collection: row.readTable(collections),
+            itemCount: row.read(itemCount) ?? 0,
+          ),
+      ],
+    );
+  }
+
+  Future<List<CollectionWithCount>> collectionsOnce() async {
+    final rows = await watchCollections().first;
+    return rows;
+  }
+
+  Future<int> insertCollection(CollectionsCompanion collection) =>
+      into(collections).insert(collection);
+
+  Future<void> deleteCollection(int id) {
+    return (delete(collections)..where((t) => t.id.equals(id))).go();
+  }
+
+  Stream<List<CollectionMembershipRow>> watchCollectionMemberships() {
+    return select(collectionEntries).watch();
+  }
+
+  Future<List<CollectionMembershipRow>> collectionMembershipsOnce() {
+    return select(collectionEntries).get();
+  }
+
+  Future<void> addToCollection(int collectionId, int libraryId) async {
+    await into(collectionEntries).insertOnConflictUpdate(
+      CollectionEntriesCompanion.insert(
+        collectionId: collectionId,
+        libraryId: libraryId,
+      ),
+    );
+    await touchCollection(collectionId);
+  }
+
+  Future<void> removeFromCollection(int collectionId, int libraryId) async {
+    await (delete(collectionEntries)..where(
+          (t) =>
+              t.collectionId.equals(collectionId) &
+              t.libraryId.equals(libraryId),
+        ))
+        .go();
+    await touchCollection(collectionId);
+  }
+
+  Future<void> touchCollection(int collectionId) {
+    return (update(collections)..where((t) => t.id.equals(collectionId))).write(
+      CollectionsCompanion(updatedAt: Value(DateTime.now())),
+    );
   }
 
   // --- bookmarks -------------------------------------------------------------

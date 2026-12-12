@@ -63,6 +63,12 @@ abstract interface class LibraryRepository {
 
   Future<void> clearHistoryFor(int libraryId);
 
+  /// Removes one chapter from the history list.
+  Future<void> deleteHistoryEntry(int libraryId, int chapterId);
+
+  /// Clears the whole reading and watching history.
+  Future<void> clearAllHistory();
+
   Stream<List<Bookmark>> watchBookmarks(int libraryId);
 
   Future<List<Bookmark>> bookmarksFor(int libraryId);

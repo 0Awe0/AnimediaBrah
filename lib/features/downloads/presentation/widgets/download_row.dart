@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../domain/entities/content_type.dart';
+import '../../../../core/widgets/content_artwork.dart';
 import '../../../../domain/entities/download_task.dart';
 import '../../domain/download_storage_summary.dart';
 
@@ -91,7 +91,7 @@ class DownloadRow extends StatelessWidget {
 
   Widget _thumbnail(BuildContext context) {
     final colors = context.colors;
-    final glow = _paletteFor(task.type, task.entryTitle);
+    final glow = contentPalette(task.type, task.entryTitle);
 
     return Container(
       width: 52,
@@ -108,7 +108,7 @@ class DownloadRow extends StatelessWidget {
         children: [
           Center(
             child: Icon(
-              _iconFor(task.type),
+              contentIcon(task.type),
               size: 24,
               color: Colors.white.withValues(alpha: 0.7),
             ),
@@ -261,34 +261,4 @@ class DownloadRow extends StatelessWidget {
       DownloadStatus.completed => colors.success,
     };
   }
-}
-
-IconData _iconFor(ContentType type) {
-  return switch (type) {
-    ContentType.manga => AppIcons.image,
-    ContentType.novel => AppIcons.bookOpen,
-    ContentType.anime => AppIcons.television,
-  };
-}
-
-List<Color> _paletteFor(ContentType type, String title) {
-  final palettes = switch (type) {
-    ContentType.manga => const [
-      [Color(0xFFB23A7A), Color(0xFF6B3FA0)],
-      [Color(0xFFA8448C), Color(0xFF4B4FA8)],
-      [Color(0xFF8C3A9E), Color(0xFFB24A6B)],
-    ],
-    ContentType.novel => const [
-      [Color(0xFF3F6BB2), Color(0xFF6B3FA0)],
-      [Color(0xFF40699E), Color(0xFF9E4A8C)],
-      [Color(0xFF4B4FA8), Color(0xFF3F8CB2)],
-    ],
-    ContentType.anime => const [
-      [Color(0xFF8A3A9E), Color(0xFF3F4FA8)],
-      [Color(0xFF6B3FA0), Color(0xFFB24A6B)],
-      [Color(0xFF3F5BB2), Color(0xFF8C3A9E)],
-    ],
-  };
-
-  return palettes[title.hashCode.abs() % palettes.length];
 }

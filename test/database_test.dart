@@ -40,28 +40,28 @@ void main() {
         );
   }
 
-  test(
-    'creates the library, chapter, history, bookmark, and download tables',
-    () async {
-      expect(db.schemaVersion, 4);
+  test('creates the library, chapter, history, bookmark, download, and '
+      'collection tables', () async {
+    expect(db.schemaVersion, 5);
 
-      final rows = await db
-          .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
-          .get();
-      final names = rows.map((row) => row.read<String>('name')).toSet();
+    final rows = await db
+        .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .get();
+    final names = rows.map((row) => row.read<String>('name')).toSet();
 
-      expect(
-        names,
-        containsAll([
-          'library_entries',
-          'chapters',
-          'history_entries',
-          'bookmarks',
-          'downloads',
-        ]),
-      );
-    },
-  );
+    expect(
+      names,
+      containsAll([
+        'library_entries',
+        'chapters',
+        'history_entries',
+        'bookmarks',
+        'downloads',
+        'collections',
+        'collection_entries',
+      ]),
+    );
+  });
 
   test('stores entries and toggles favorites', () async {
     final id = await addEntry();
@@ -216,6 +216,72 @@ void main() {
     expect(await db.watchHistory().first, isEmpty);
     expect(await db.watchContinue().first, isEmpty);
     expect(await db.downloadsOnce(), isEmpty);
+  });
+
+  test('removes single history rows and clears all history', () async {
+    final libraryId = await addEntry();
+    final chapterId = await addChapter(libraryId, 'Chapter 1', 0);
+    final secondChapterId = await addChapter(libraryId, 'Chapter 2', 1);
+
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: chapterId,
+      progress: 0.4,
+    );
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: secondChapterId,
+      progress: 0.9,
+      completed: true,
+    );
+    expect(await db.watchHistory().first, hasLength(2));
+
+    await db.deleteHistoryEntry(libraryId, chapterId);
+    final remaining = await db.watchHistory().first;
+    expect(remaining, hasLength(1));
+    expect(remaining.single.chapterId, secondChapterId);
+    expect((await db.chaptersFor(libraryId)).first.readAt, isNull);
+
+    await db.clearAllHistory();
+    expect(await db.watchHistory().first, isEmpty);
+    expect(
+      (await db.chaptersFor(libraryId)).every((c) => c.readAt == null),
+      isTrue,
+    );
+  });
+
+  test('creates collections and tracks their titles', () async {
+    final libraryId = await addEntry();
+    final collectionId = await db.insertCollection(
+      CollectionsCompanion.insert(name: 'Cozy reads'),
+    );
+
+    await db.addToCollection(collectionId, libraryId);
+
+    var collections = await db.watchCollections().first;
+    expect(collections, hasLength(1));
+    expect(collections.single.collection.name, 'Cozy reads');
+    expect(collections.single.itemCount, 1);
+
+    await db.removeFromCollection(collectionId, libraryId);
+    collections = await db.watchCollections().first;
+    expect(collections.single.itemCount, 0);
+
+    await db.addToCollection(collectionId, libraryId);
+    await db.deleteEntry(libraryId);
+    expect(await db.watchCollectionMemberships().first, isEmpty);
+
+    await db.deleteCollection(collectionId);
+    expect(await db.watchCollections().first, isEmpty);
+  });
+
+  test('rejects two collections with the same name', () async {
+    await db.insertCollection(CollectionsCompanion.insert(name: 'Watchlist'));
+
+    await expectLater(
+      db.insertCollection(CollectionsCompanion.insert(name: 'Watchlist')),
+      throwsA(isA<Exception>()),
+    );
   });
 
   test('queues, claims, and resets downloads safely', () async {

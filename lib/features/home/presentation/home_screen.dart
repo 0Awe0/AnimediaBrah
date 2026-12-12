@@ -150,6 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     child: HomeHeader(
                       onNotifications: () =>
                           _showMessage(context, "You're all caught up"),
+                      onSearch: () => context.push('/search'),
                     ),
                   ),
                 ),

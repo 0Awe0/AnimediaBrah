@@ -5,10 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/web_links.dart';
 import '../features/browser/presentation/browser_screen.dart';
+import '../features/collections/presentation/collection_detail_screen.dart';
+import '../features/collections/presentation/collections_screen.dart';
 import '../features/downloads/presentation/downloads_screen.dart';
+import '../features/history/presentation/history_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/search/presentation/search_screen.dart';
 import '../features/reader/presentation/manga_reader_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import 'app_startup.dart';
@@ -29,6 +33,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) {
           final uri = normalizeWebUri(state.uri.queryParameters['url'] ?? '');
           return _fadePage(context, state, BrowserScreen(initialUrl: uri));
+        },
+      ),
+      GoRoute(
+        path: '/search',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const SearchScreen()),
+      ),
+      GoRoute(
+        path: '/history',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const HistoryScreen()),
+      ),
+      GoRoute(
+        path: '/collections',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const CollectionsScreen()),
+      ),
+      GoRoute(
+        path: '/collections/:collectionId',
+        pageBuilder: (context, state) {
+          final collectionId =
+              int.tryParse(state.pathParameters['collectionId'] ?? '') ?? -1;
+          return _fadePage(
+            context,
+            state,
+            CollectionDetailScreen(collectionId: collectionId),
+          );
         },
       ),
       GoRoute(

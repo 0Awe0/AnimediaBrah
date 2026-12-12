@@ -4,9 +4,10 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key, required this.onNotifications});
+  const HomeHeader({super.key, required this.onNotifications, this.onSearch});
 
   final VoidCallback onNotifications;
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +35,20 @@ class HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
+        if (onSearch != null) ...[
+          Material(
+            color: colors.surface,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: IconButton(
+              key: const Key('home-search'),
+              tooltip: 'Search your library',
+              onPressed: onSearch,
+              icon: Icon(AppIcons.magnifyingGlass, color: colors.textPrimary),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         Material(
           color: colors.surface,
           shape: const CircleBorder(),

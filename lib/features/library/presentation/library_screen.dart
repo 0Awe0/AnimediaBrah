@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/web_links.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/download_task.dart';
+import '../../collections/presentation/widgets/collection_picker_sheet.dart';
 import '../../downloads/presentation/download_providers.dart';
 import '../domain/library_filter.dart';
 import '../domain/library_item.dart';
@@ -126,6 +127,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 sidePadding: side,
                 onSelected: (tab) =>
                     setState(() => _selection = _selection.copyWith(tab: tab)),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, AppSpacing.xs, side, 0),
+              sliver: SliverToBoxAdapter(
+                child: _LibraryShortcutBar(
+                  onSearch: () => context.push('/search'),
+                  onHistory: () => context.push('/history'),
+                  onCollections: () => context.push('/collections'),
+                ),
               ),
             ),
             SliverPadding(
@@ -282,11 +293,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         _openItem(item);
       case _LibraryAction.favorite:
         await _toggleFavorite(item);
+      case _LibraryAction.collections:
+        await _openCollectionPicker(item);
       case _LibraryAction.source:
         _openSource(item);
       case _LibraryAction.remove:
         await _removeItem(item);
     }
+  }
+
+  Future<void> _openCollectionPicker(LibraryItem item) async {
+    if (item.entry.id == null) {
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.colors.surface,
+      showDragHandle: true,
+      builder: (context) => CollectionPickerSheet(
+        libraryId: item.entry.id!,
+        title: item.entry.title,
+      ),
+    );
   }
 
   Future<void> _toggleFavorite(LibraryItem item) async {
@@ -367,7 +395,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-enum _LibraryAction { open, favorite, source, remove }
+enum _LibraryAction { open, favorite, collections, source, remove }
 
 class _LibraryActionSheet extends StatelessWidget {
   const _LibraryActionSheet({required this.item});
@@ -433,6 +461,11 @@ class _LibraryActionSheet extends StatelessWidget {
             onTap: () => Navigator.of(context).pop(_LibraryAction.favorite),
           ),
           ListTile(
+            leading: Icon(AppIcons.folder, color: colors.textSecondary),
+            title: const Text('Add to collections'),
+            onTap: () => Navigator.of(context).pop(_LibraryAction.collections),
+          ),
+          ListTile(
             leading: Icon(AppIcons.link, color: colors.textSecondary),
             title: const Text('Open source page'),
             onTap: () => Navigator.of(context).pop(_LibraryAction.source),
@@ -447,6 +480,107 @@ class _LibraryActionSheet extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
         ],
+      ),
+    );
+  }
+}
+
+/// Pill shortcuts for search, history, and collection shelves.
+class _LibraryShortcutBar extends StatelessWidget {
+  const _LibraryShortcutBar({
+    required this.onSearch,
+    required this.onHistory,
+    required this.onCollections,
+  });
+
+  final VoidCallback onSearch;
+  final VoidCallback onHistory;
+  final VoidCallback onCollections;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ShortcutPill(
+            key: const Key('library-shortcut-search'),
+            icon: AppIcons.magnifyingGlass,
+            label: 'Search',
+            color: context.colors.primary,
+            onTap: onSearch,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _ShortcutPill(
+            key: const Key('library-shortcut-history'),
+            icon: AppIcons.clock,
+            label: 'History',
+            color: context.colors.secondary,
+            onTap: onHistory,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: _ShortcutPill(
+            key: const Key('library-shortcut-collections'),
+            icon: AppIcons.folder,
+            label: 'Shelves',
+            color: context.colors.accentText,
+            onTap: onCollections,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ShortcutPill extends StatelessWidget {
+  const _ShortcutPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: AppRadii.pillRadius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 9,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.labelMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

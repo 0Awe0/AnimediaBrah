@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/database/app_database.dart';
 import '../core/platform/shared_link_service.dart';
 import '../data/downloads/file_offline_content_store.dart';
+import '../data/repositories/drift_collection_repository.dart';
 import '../data/repositories/drift_download_repository.dart';
 import '../data/repositories/drift_library_repository.dart';
+import '../domain/repositories/collection_repository.dart';
 import '../domain/repositories/download_repository.dart';
 import '../domain/repositories/library_repository.dart';
 import '../domain/services/chapter_content_service.dart';
@@ -24,6 +26,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
   return DriftLibraryRepository(ref.watch(appDatabaseProvider));
+});
+
+final collectionRepositoryProvider = Provider<CollectionRepository>((ref) {
+  return DriftCollectionRepository(ref.watch(appDatabaseProvider));
 });
 
 /// Link extractors. Site-specific plugins register themselves here as they are

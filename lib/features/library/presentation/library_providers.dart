@@ -51,9 +51,10 @@ final libraryOverviewProvider = Provider<AsyncValue<List<LibraryItem>>>((ref) {
     chaptersByLibrary.putIfAbsent(chapter.libraryId, () => []).add(chapter);
   }
 
-  final historyByLibrary = <int, HistoryEntry>{
-    for (final entry in historyList) entry.libraryId: entry,
-  };
+  final historyByLibrary = <int, HistoryEntry>{};
+  for (final entry in historyList) {
+    historyByLibrary.putIfAbsent(entry.libraryId, () => entry);
+  }
 
   return AsyncValue.data([
     for (final entry in entryList)

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../domain/entities/content_type.dart';
+import '../../../../core/widgets/content_artwork.dart';
 import '../../domain/library_item.dart';
 
 /// A poster card with content, favorite, adult, offline, and progress badges.
@@ -75,7 +75,7 @@ class LibraryCard extends StatelessWidget {
 
   Widget _buildCover(BuildContext context) {
     final radius = BorderRadius.circular(AppRadii.cover);
-    final glow = _paletteFor(item.entry.type, item.entry.title);
+    final glow = contentPalette(item.entry.type, item.entry.title);
 
     return ClipRRect(
       borderRadius: radius,
@@ -93,7 +93,7 @@ class LibraryCard extends StatelessWidget {
           ),
           Center(
             child: Icon(
-              _iconFor(item.entry.type),
+              contentIcon(item.entry.type),
               size: 54,
               color: Colors.white.withValues(alpha: 0.22),
             ),
@@ -177,7 +177,7 @@ class LibraryCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_iconFor(item.entry.type), size: 11, color: colors.primary),
+          Icon(contentIcon(item.entry.type), size: 11, color: colors.primary),
           const SizedBox(width: 3),
           Flexible(
             child: Text(
@@ -326,36 +326,4 @@ class _CoverProgress extends StatelessWidget {
       ),
     );
   }
-}
-
-IconData _iconFor(ContentType type) {
-  return switch (type) {
-    ContentType.manga => AppIcons.image,
-    ContentType.novel => AppIcons.bookOpen,
-    ContentType.anime => AppIcons.television,
-  };
-}
-
-/// Soft gradient art per content type, nudged by the title so neighbouring
-/// covers do not look identical.
-List<Color> _paletteFor(ContentType type, String title) {
-  final palettes = switch (type) {
-    ContentType.manga => const [
-      [Color(0xFFB23A7A), Color(0xFF6B3FA0)],
-      [Color(0xFFA8448C), Color(0xFF4B4FA8)],
-      [Color(0xFF8C3A9E), Color(0xFFB24A6B)],
-    ],
-    ContentType.novel => const [
-      [Color(0xFF3F6BB2), Color(0xFF6B3FA0)],
-      [Color(0xFF40699E), Color(0xFF9E4A8C)],
-      [Color(0xFF4B4FA8), Color(0xFF3F8CB2)],
-    ],
-    ContentType.anime => const [
-      [Color(0xFF8A3A9E), Color(0xFF3F4FA8)],
-      [Color(0xFF6B3FA0), Color(0xFFB24A6B)],
-      [Color(0xFF3F5BB2), Color(0xFF8C3A9E)],
-    ],
-  };
-
-  return palettes[title.hashCode.abs() % palettes.length];
 }

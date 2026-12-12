@@ -198,6 +198,13 @@ class DriftLibraryRepository implements LibraryRepository {
   Future<void> clearHistoryFor(int libraryId) => _db.clearHistoryFor(libraryId);
 
   @override
+  Future<void> deleteHistoryEntry(int libraryId, int chapterId) =>
+      _db.deleteHistoryEntry(libraryId, chapterId);
+
+  @override
+  Future<void> clearAllHistory() => _db.clearAllHistory();
+
+  @override
   Stream<List<Bookmark>> watchBookmarks(int libraryId) {
     return _db
         .watchBookmarks(libraryId)
