@@ -161,9 +161,13 @@ class CollectionEntries extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
-  static QueryExecutor _openConnection() {
+  AppDatabase.inDirectory(Directory directory)
+    : super(_openConnection(directory));
+
+  static QueryExecutor _openConnection([Directory? profileDirectory]) {
     return LazyDatabase(() async {
-      final directory = await appDataDirectory();
+      final directory = profileDirectory ?? await appDataDirectory();
+      await directory.create(recursive: true);
       final file = File(p.join(directory.path, 'animediabrah.sqlite'));
       return NativeDatabase.createInBackground(file);
     });

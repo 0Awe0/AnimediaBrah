@@ -10,20 +10,29 @@ import '../../../domain/entities/download_preferences.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../../domain/services/download_manager.dart';
 import '../../../domain/services/download_preferences_store.dart';
+import '../../../domain/services/download_scheduler.dart';
 import '../domain/download_storage_summary.dart';
 
 /// Download options, persisted beside the database.
 final downloadPreferencesStoreProvider = Provider<DownloadPreferencesStore>((
   ref,
 ) {
-  return JsonDownloadPreferencesStore();
+  return JsonDownloadPreferencesStore(
+    file: profileFile(
+      ref.watch(profileDirectoryProvider),
+      'download_preferences.json',
+    ),
+  );
 });
 
 /// The queue used by the app. The background isolate builds its own manager.
 final downloadManagerProvider = Provider<DownloadManager>((ref) {
   final manager = createDownloadManager(
     database: ref.watch(appDatabaseProvider),
-    scheduler: const WorkmanagerDownloadScheduler(),
+    profileDirectory: ref.watch(profileDirectoryProvider),
+    scheduler: ref.watch(profileDirectoryProvider) == null
+        ? const WorkmanagerDownloadScheduler()
+        : const NoopDownloadScheduler(),
   );
   ref.onDispose(manager.dispose);
   return manager;

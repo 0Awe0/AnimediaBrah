@@ -2,11 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers.dart';
 import '../../../core/storage/reader_settings_store.dart';
 import '../../../domain/entities/reader_settings.dart';
 
 final readerSettingsStoreProvider = Provider<ReaderSettingsStore>((ref) {
-  return ReaderSettingsStore();
+  return ReaderSettingsStore(
+    file: profileFile(
+      ref.watch(profileDirectoryProvider),
+      'reader_settings.json',
+    ),
+  );
 });
 
 /// Reader preferences, loaded from disk and saved after short pauses.

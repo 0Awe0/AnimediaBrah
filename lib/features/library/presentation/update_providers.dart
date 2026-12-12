@@ -14,7 +14,12 @@ import '../../../domain/services/update_preferences_store.dart';
 
 /// Update options, persisted beside the database.
 final updatePreferencesStoreProvider = Provider<UpdatePreferencesStore>((ref) {
-  return JsonUpdatePreferencesStore();
+  return JsonUpdatePreferencesStore(
+    file: profileFile(
+      ref.watch(profileDirectoryProvider),
+      'update_preferences.json',
+    ),
+  );
 });
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {

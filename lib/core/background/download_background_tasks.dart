@@ -7,6 +7,8 @@ import '../../app/download_wiring.dart';
 import '../../app/update_wiring.dart';
 import '../../core/database/app_database.dart';
 import '../../domain/services/download_scheduler.dart';
+import '../storage/app_paths.dart';
+import '../storage/profile_store.dart';
 
 /// Name Workmanager passes to [downloadCallbackDispatcher].
 const String downloadBackgroundTask = 'animediabrah.downloads';
@@ -53,6 +55,10 @@ Future<bool> _runUpdateCheck() async {
   final coordinator = createUpdateCoordinator(database: database);
 
   try {
+    final profiles = await ProfileStore(await appDataDirectory()).load();
+    if (profiles.any((profile) => profile.isMain && profile.protected)) {
+      return true;
+    }
     await coordinator.checkIfEnabled();
     return true;
   } catch (_) {

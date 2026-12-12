@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../core/database/app_database.dart';
 import '../core/platform/shared_link_service.dart';
@@ -17,9 +20,17 @@ import '../domain/services/link_import_service.dart';
 import '../domain/services/offline_content_store.dart';
 import 'extractors.dart';
 
+final profileDirectoryProvider = Provider<Directory?>((ref) => null);
+
+File? profileFile(Directory? directory, String name) =>
+    directory == null ? null : File(p.join(directory.path, name));
+
 /// Long-lived database handle. Closed when the root provider scope disposes.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final database = AppDatabase();
+  final directory = ref.watch(profileDirectoryProvider);
+  final database = directory == null
+      ? AppDatabase()
+      : AppDatabase.inDirectory(directory);
   ref.onDispose(database.close);
   return database;
 });
