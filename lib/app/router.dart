@@ -11,6 +11,7 @@ import '../features/downloads/presentation/downloads_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/library/presentation/library_screen.dart';
+import '../features/profile/presentation/library_files_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/search/presentation/search_screen.dart';
 import '../features/reader/presentation/manga_reader_screen.dart';
@@ -23,6 +24,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
     routes: [
+      GoRoute(
+        path: '/library-files',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const LibraryFilesScreen()),
+      ),
       GoRoute(
         path: '/',
         pageBuilder: (context, state) =>
