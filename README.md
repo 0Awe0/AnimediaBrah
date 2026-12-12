@@ -44,7 +44,7 @@ Dark, light, and AMOLED variants share the same accent palette.
 Requirements:
 
 - Flutter 3.50 or newer (Dart 3.14+)
-- Android SDK Platform 37, SDK build tools, and JDK 17 for Android builds
+- Android SDK Platform 37, SDK build tools, and JDK 21 for Android builds
 - Visual Studio 2022 with the "Desktop development with C++" workload for
   Windows builds
 
@@ -86,7 +86,14 @@ flutter test
 
 Install Android SDK Platform 37 and the Android SDK command-line tools in
 Android Studio, then run `flutter doctor --android-licenses` and address the
-Android toolchain checks in `flutter doctor -v`.
+Android toolchain checks in `flutter doctor -v`. Use JDK 21 to run Gradle:
+current Android Lint uses Java 21 APIs during release builds. If Flutter picks
+an older Android Studio JDK, point it at your JDK 21 installation:
+
+```powershell
+flutter config --jdk-dir "C:\Program Files\Java\jdk-21"
+flutter doctor -v
+```
 
 ```powershell
 # Installable test APK
