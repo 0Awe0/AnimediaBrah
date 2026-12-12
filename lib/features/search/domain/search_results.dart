@@ -30,6 +30,27 @@ class SearchResults {
   int get totalCount => titles.length + chapters.length + sources.length;
 }
 
+/// The distinct web origins already saved in this profile's library.
+Map<Uri, String> addedSourceLinks(Iterable<LibraryItem> items) {
+  final sources = <Uri, String>{};
+  for (final item in items) {
+    final entry = item.entry;
+    final uri = Uri.tryParse(entry.sourceUrl);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      continue;
+    }
+    final label = entry.siteName.trim();
+    sources.putIfAbsent(
+      Uri.parse(uri.origin),
+      () => label.isEmpty ? uri.host : label,
+    );
+  }
+  return sources;
+}
+
 /// Searches every saved title and its chapters.
 ///
 /// Fields include the title, author, site, category, tags, and description so
@@ -47,20 +68,9 @@ SearchResults searchLibrary(List<LibraryItem> items, String query) {
 
   final scored = <({LibraryItem item, int score})>[];
   final chapters = <SearchChapterResult>[];
-  final sources = <Uri, String>{};
 
   for (final item in items) {
     final entry = item.entry;
-    final uri = Uri.tryParse(entry.sourceUrl);
-    if (uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.host.isNotEmpty) {
-      final label = entry.siteName.isEmpty ? uri.host : entry.siteName;
-      final sourceText = '$label ${uri.host}'.toLowerCase();
-      if (tokens.every(sourceText.contains)) {
-        sources.putIfAbsent(Uri.parse(uri.origin), () => label);
-      }
-    }
     final title = entry.title.toLowerCase();
     final haystack = [
       entry.title,
@@ -109,7 +119,13 @@ SearchResults searchLibrary(List<LibraryItem> items, String query) {
     query: query,
     titles: [for (final match in scored.take(60)) match.item],
     chapters: chapters.take(60).toList(growable: false),
-    sources: sources,
+    sources: {
+      for (final source in addedSourceLinks(items).entries)
+        if (tokens.every(
+          '${source.value} ${source.key.host}'.toLowerCase().contains,
+        ))
+          source.key: source.value,
+    },
   );
 }
 

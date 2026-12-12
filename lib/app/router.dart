@@ -68,7 +68,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/browse',
         pageBuilder: (context, state) {
           final uri = normalizeWebUri(state.uri.queryParameters['url'] ?? '');
-          return _fadePage(context, state, BrowserScreen(initialUrl: uri));
+          return _fadePage(
+            context,
+            state,
+            BrowserScreen(
+              initialUrl: uri,
+              sourceQuery: state.extra is String ? state.extra as String : null,
+            ),
+          );
         },
       ),
       GoRoute(

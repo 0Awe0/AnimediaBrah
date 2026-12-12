@@ -122,4 +122,22 @@ void main() {
 
     await tearDownWidget(tester);
   });
+
+  testWidgets('an unsaved title can be searched on an added source', (
+    tester,
+  ) async {
+    await pumpSearch(tester);
+    await tester.enterText(
+      find.byKey(const Key('global-search-field')),
+      'something new',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Search added sources online'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a source'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'example.com'), findsOneWidget);
+    await tearDownWidget(tester);
+  });
 }

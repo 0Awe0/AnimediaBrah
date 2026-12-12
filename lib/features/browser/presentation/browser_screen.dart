@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -15,9 +16,10 @@ import 'widgets/import_preview_sheet.dart';
 /// A small in-app browser. Navigate to a page, then tap "Add to library" to
 /// import its title, cover, and chapter list without leaving the app.
 class BrowserScreen extends ConsumerStatefulWidget {
-  const BrowserScreen({super.key, this.initialUrl});
+  const BrowserScreen({super.key, this.initialUrl, this.sourceQuery});
 
   final Uri? initialUrl;
+  final String? sourceQuery;
 
   @override
   ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
@@ -35,6 +37,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   bool _canGoForward = false;
   bool _sheetOpen = false;
   bool _loadFailed = false;
+  bool _sourceSearchHandled = false;
 
   @override
   void initState() {
@@ -102,6 +105,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
 
     FocusScope.of(context).unfocus();
+    _sourceSearchHandled = true;
     setState(() {
       _currentUrl = WebUri(uri.toString());
       _loading = true;
@@ -115,6 +119,55 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
 
     controller.loadUrl(urlRequest: URLRequest(url: WebUri(uri.toString())));
+  }
+
+  Future<void> _submitSourceQuery(
+    InAppWebViewController controller,
+    WebUri? url,
+  ) async {
+    final query = widget.sourceQuery;
+    final initial = widget.initialUrl;
+    final current = normalizeWebUri(url?.toString() ?? '');
+    if (_sourceSearchHandled ||
+        query == null ||
+        query.isEmpty ||
+        initial == null ||
+        current == null ||
+        _loadFailed) {
+      return;
+    }
+    _sourceSearchHandled = true;
+    if (current.origin == initial.origin) {
+      try {
+        final submitted = await controller.evaluateJavascript(
+          source:
+              '''
+(() => {
+  if (location.origin !== ${jsonEncode(initial.origin)}) return false;
+  const fields = document.querySelectorAll(
+    'form input[type=search][name], form[role=search] input[type=text][name], ' +
+    'form[role=search] input:not([type])[name]'
+  );
+  for (const input of fields) {
+    const form = input.form;
+    if (!form || input.disabled || input.readOnly ||
+        form.method.toLowerCase() !== 'get' ||
+        new URL(form.action, document.baseURI).origin !== location.origin ||
+        typeof form.requestSubmit !== 'function') continue;
+    input.value = ${jsonEncode(query)};
+    form.requestSubmit();
+    return true;
+  }
+  return false;
+})()
+''',
+        );
+        if (submitted == true) return;
+      } on Object {
+        // Some browser versions and sites do not expose a compatible form.
+      }
+    }
+    if (mounted) _showMessage('Use the search box on this source page.');
   }
 
   Future<void> _goBack() async {
@@ -434,6 +487,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               _progress = 1;
             });
             _syncNavigation(controller);
+            _submitSourceQuery(controller, url);
           },
           onProgressChanged: (controller, progress) {
             if (!mounted) {

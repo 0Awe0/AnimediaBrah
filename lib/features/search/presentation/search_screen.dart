@@ -42,6 +42,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final query = ref.watch(searchQueryProvider);
     final overview = ref.watch(libraryOverviewProvider);
     final results = ref.watch(searchResultsProvider);
+    final sources = query.trim().isEmpty
+        ? const <Uri, String>{}
+        : addedSourceLinks(overview.asData?.value ?? const []);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Search')),
@@ -58,6 +61,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
               child: _searchField(context, query),
             ),
+            if (sources.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => _searchSource(sources, query.trim()),
+                icon: const Icon(AppIcons.link),
+                label: const Text('Search added sources online'),
+              ),
             Expanded(
               child: query.trim().isEmpty
                   ? const _SearchTips()
@@ -81,6 +90,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _searchSource(Map<Uri, String> sources, String query) async {
+    _focus.unfocus();
+    final selected = await showModalBottomSheet<Uri>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        children: [
+          Text('Choose a source', style: context.textTheme.titleLarge),
+          const Text('Only the source you select receives your search.'),
+          for (final source in sources.entries)
+            ListTile(
+              leading: const Icon(AppIcons.link),
+              title: Text(source.value),
+              subtitle: source.value == source.key.host
+                  ? null
+                  : Text(source.key.host),
+              onTap: () => Navigator.pop(context, source.key),
+            ),
+        ],
+      ),
+    );
+    if (mounted && selected != null) {
+      context.push(browseLocationFor(selected), extra: query);
+    }
   }
 
   Widget _searchField(BuildContext context, String query) {
@@ -164,7 +202,9 @@ class _SearchResultsView extends StatelessWidget {
             ListTile(
               leading: const Icon(AppIcons.link),
               title: Text(source.value),
-              subtitle: Text(source.key.host),
+              subtitle: source.value == source.key.host
+                  ? null
+                  : Text(source.key.host),
               onTap: () => context.push(browseLocationFor(source.key)),
             ),
           const SizedBox(height: AppSpacing.md),
@@ -374,8 +414,8 @@ class _SearchTips extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Find a title, author, tag, source, or chapter. Everything you '
-              'have saved is searchable offline.',
+              'Find a title, author, tag, source, or chapter. Search saved '
+              'items offline, or send your query to a source you added.',
               style: context.textTheme.bodyMedium?.copyWith(
                 color: colors.textSecondary,
               ),
