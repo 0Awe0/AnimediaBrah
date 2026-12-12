@@ -10,6 +10,7 @@ import '../../../domain/entities/download_preferences.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../../domain/services/download_manager.dart';
 import '../../../domain/services/download_preferences_store.dart';
+import '../domain/download_storage_summary.dart';
 
 /// Download options, persisted beside the database.
 final downloadPreferencesStoreProvider = Provider<DownloadPreferencesStore>((
@@ -31,6 +32,74 @@ final downloadManagerProvider = Provider<DownloadManager>((ref) {
 /// Every queued, active, and finished download, oldest first.
 final downloadsProvider = StreamProvider<List<DownloadTask>>((ref) {
   return ref.watch(downloadManagerProvider).watchDownloads();
+});
+
+/// Storage totals for the meter and the storage manager.
+final downloadStorageSummaryProvider = Provider<DownloadStorageSummary>((ref) {
+  final tasks =
+      ref.watch(downloadsProvider).asData?.value ?? const <DownloadTask>[];
+  return DownloadStorageSummary.fromTasks(tasks);
+});
+
+/// Downloads grouped for the sectioned queue list.
+class DownloadGroups {
+  const DownloadGroups({
+    this.active = const [],
+    this.paused = const [],
+    this.failed = const [],
+    this.completed = const [],
+  });
+
+  factory DownloadGroups.fromTasks(List<DownloadTask> tasks) {
+    final active = <DownloadTask>[];
+    final paused = <DownloadTask>[];
+    final failed = <DownloadTask>[];
+    final completed = <DownloadTask>[];
+
+    for (final task in tasks) {
+      switch (task.status) {
+        case DownloadStatus.queued || DownloadStatus.downloading:
+          active.add(task);
+        case DownloadStatus.paused:
+          paused.add(task);
+        case DownloadStatus.failed:
+          failed.add(task);
+        case DownloadStatus.completed:
+          completed.add(task);
+      }
+    }
+
+    DateTime newest(DownloadTask task) =>
+        task.updatedAt ?? task.createdAt ?? DateTime(0);
+
+    completed.sort((a, b) => newest(b).compareTo(newest(a)));
+    failed.sort((a, b) => newest(b).compareTo(newest(a)));
+    paused.sort((a, b) => newest(b).compareTo(newest(a)));
+
+    return DownloadGroups(
+      active: List.unmodifiable(active),
+      paused: List.unmodifiable(paused),
+      failed: List.unmodifiable(failed),
+      completed: List.unmodifiable(completed),
+    );
+  }
+
+  final List<DownloadTask> active;
+  final List<DownloadTask> paused;
+  final List<DownloadTask> failed;
+  final List<DownloadTask> completed;
+
+  bool get isEmpty =>
+      active.isEmpty && paused.isEmpty && failed.isEmpty && completed.isEmpty;
+
+  int get length =>
+      active.length + paused.length + failed.length + completed.length;
+}
+
+final downloadGroupsProvider = Provider<DownloadGroups>((ref) {
+  final tasks =
+      ref.watch(downloadsProvider).asData?.value ?? const <DownloadTask>[];
+  return DownloadGroups.fromTasks(tasks);
 });
 
 /// Finds the download row for a chapter, if the user queued one.

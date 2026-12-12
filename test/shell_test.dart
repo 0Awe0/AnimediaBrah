@@ -25,7 +25,10 @@ void main() {
   Future<void> bootIntoShell(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [libraryRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          libraryRepositoryProvider.overrideWithValue(repository),
+        ],
         child: const AnimediaBrahApp(),
       ),
     );

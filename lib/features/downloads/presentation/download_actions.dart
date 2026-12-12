@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../../domain/entities/library_entry.dart';
+import '../../../domain/services/download_manager.dart';
 import 'download_providers.dart';
 
 /// Adds a chapter to the download queue and reports the result to the user.
@@ -34,4 +35,83 @@ String _messageFor(DownloadTask task) {
     DownloadStatus.queued || DownloadStatus.downloading =>
       'Saving "${task.chapterTitle}" for offline use.',
   };
+}
+
+/// Pauses an active download or resumes a paused one.
+Future<String?> toggleDownloadPause(
+  DownloadManager manager,
+  DownloadTask task,
+) async {
+  final id = task.id;
+  if (id == null) {
+    return null;
+  }
+
+  try {
+    if (task.status == DownloadStatus.paused) {
+      await manager.resume(id);
+      return 'Download resumed.';
+    }
+    await manager.pause(id);
+    return 'Download paused.';
+  } catch (_) {
+    return "Couldn't update this download. Try again in a moment.";
+  }
+}
+
+/// Requeues a failed download.
+Future<String?> retryDownload(
+  DownloadManager manager,
+  DownloadTask task,
+) async {
+  final id = task.id;
+  if (id == null) {
+    return null;
+  }
+
+  try {
+    await manager.retry(id);
+    return 'Download restarted.';
+  } catch (_) {
+    return "Couldn't restart this download.";
+  }
+}
+
+/// Deletes one saved file and its queue row.
+Future<String?> removeDownload(
+  DownloadManager manager,
+  DownloadTask task,
+) async {
+  final id = task.id;
+  if (id == null) {
+    return null;
+  }
+
+  try {
+    await manager.remove(id);
+    return 'Removed "${task.chapterTitle}".';
+  } catch (_) {
+    return "Couldn't remove this download.";
+  }
+}
+
+/// Removes every task in [tasks], reporting how many were cleared.
+Future<int> removeDownloads(
+  DownloadManager manager,
+  Iterable<DownloadTask> tasks,
+) async {
+  var removed = 0;
+  for (final task in tasks) {
+    final id = task.id;
+    if (id == null) {
+      continue;
+    }
+    try {
+      await manager.remove(id);
+      removed++;
+    } catch (_) {
+      // Keep clearing the rest; one stuck file should not block the cleanup.
+    }
+  }
+  return removed;
 }
