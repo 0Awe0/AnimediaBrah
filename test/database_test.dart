@@ -42,7 +42,7 @@ void main() {
 
   test('creates the library, chapter, history, bookmark, download, and '
       'collection tables', () async {
-    expect(db.schemaVersion, 5);
+    expect(db.schemaVersion, 6);
 
     final rows = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -59,6 +59,8 @@ void main() {
         'downloads',
         'collections',
         'collection_entries',
+        'activity_days',
+        'tracker_links',
       ]),
     );
   });
@@ -183,6 +185,7 @@ void main() {
     expect(history!.progress, 1);
     expect(history.completed, isTrue);
     expect(chapter.readAt, isNotNull);
+    expect(await db.watchActivityDays().first, hasLength(1));
 
     final continueRow = (await db.watchContinue().first).single;
     expect(continueRow.entry.id, libraryId);
@@ -244,6 +247,7 @@ void main() {
 
     await db.clearAllHistory();
     expect(await db.watchHistory().first, isEmpty);
+    expect(await db.watchActivityDays().first, isEmpty);
     expect(
       (await db.chaptersFor(libraryId)).every((c) => c.readAt == null),
       isTrue,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/utils/calendar_day.dart';
 import '../../core/utils/web_links.dart';
 
 /// Portable library data. IDs in an archive are references within that file.
@@ -31,6 +32,10 @@ class LibraryArchive {
       ],
       'collections': [for (final row in collections) row.toJson()],
       'memberships': [for (final row in memberships) row.toJson()],
+      'trackers': [
+        for (final row in await _db.select(_db.trackerLinks).get())
+          row.toJson(),
+      ],
       if (backup) ...{
         'history': [
           for (final row in await _db.select(_db.historyEntries).get())
@@ -38,6 +43,10 @@ class LibraryArchive {
         ],
         'bookmarks': [
           for (final row in await _db.select(_db.bookmarks).get()) row.toJson(),
+        ],
+        'activity': [
+          for (final row in await _db.select(_db.activityDays).get())
+            row.toJson(),
         ],
       },
     });
@@ -155,6 +164,21 @@ class LibraryArchive {
             );
       }
 
+      if (json.containsKey('trackers')) {
+        for (final row in _rows(json, 'trackers', TrackerLink.fromJson)) {
+          await _db
+              .into(_db.trackerLinks)
+              .insert(
+                row
+                    .toCompanion(false)
+                    .copyWith(
+                      libraryId: Value(_reference(titles, row.libraryId)),
+                    ),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+      }
+
       if (backup) {
         int chapterFor(int chapterId, int libraryId) {
           final chapter = chapters[chapterId];
@@ -166,6 +190,10 @@ class LibraryArchive {
 
         for (final row in _rows(json, 'history', HistoryEntryRow.fromJson)) {
           final chapterId = chapterFor(row.chapterId, row.libraryId);
+          await _db.noteActivity(
+            chapterId,
+            calendarDay(row.updatedAt.toLocal()),
+          );
           final libraryId = _reference(titles, row.libraryId);
           final existing =
               await (_db.select(_db.historyEntries)..where(
@@ -191,6 +219,15 @@ class LibraryArchive {
                   (table) => table.id.equals(chapterId) & table.readAt.isNull(),
                 ))
                 .write(ChaptersCompanion(readAt: Value(row.updatedAt)));
+          }
+        }
+        if (json.containsKey('activity')) {
+          for (final row in _rows(json, 'activity', ActivityDay.fromJson)) {
+            final chapter = chapters[row.chapterId];
+            if (chapter == null) {
+              throw const FormatException('Missing archive chapter.');
+            }
+            await _db.noteActivity(chapter.id, row.day);
           }
         }
         for (final row in _rows(json, 'bookmarks', BookmarkRow.fromJson)) {

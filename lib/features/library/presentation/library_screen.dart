@@ -20,6 +20,7 @@ import 'widgets/library_card.dart';
 import 'widgets/library_filter_sheet.dart';
 import 'widgets/library_tab_bar.dart';
 import 'widgets/library_updates_sheet.dart';
+import 'widgets/tracker_sheet.dart';
 
 /// The user's saved titles, grouped by content type and narrowed with filters.
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -282,6 +283,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       context: context,
       backgroundColor: context.colors.surface,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => _LibraryActionSheet(item: item),
     );
     if (action == null || !mounted) {
@@ -295,6 +297,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         await _toggleFavorite(item);
       case _LibraryAction.collections:
         await _openCollectionPicker(item);
+      case _LibraryAction.track:
+        await showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => TrackerSheet(entry: item.entry),
+        );
       case _LibraryAction.source:
         _openSource(item);
       case _LibraryAction.remove:
@@ -395,7 +404,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-enum _LibraryAction { open, favorite, collections, source, remove }
+enum _LibraryAction { open, favorite, collections, track, source, remove }
 
 class _LibraryActionSheet extends StatelessWidget {
   const _LibraryActionSheet({required this.item});
@@ -409,9 +418,8 @@ class _LibraryActionSheet extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
+        shrinkWrap: true,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -464,6 +472,11 @@ class _LibraryActionSheet extends StatelessWidget {
             leading: Icon(AppIcons.folder, color: colors.textSecondary),
             title: const Text('Add to collections'),
             onTap: () => Navigator.of(context).pop(_LibraryAction.collections),
+          ),
+          ListTile(
+            leading: Icon(AppIcons.star, color: colors.textSecondary),
+            title: const Text('Track this title'),
+            onTap: () => Navigator.of(context).pop(_LibraryAction.track),
           ),
           ListTile(
             leading: Icon(AppIcons.link, color: colors.textSecondary),

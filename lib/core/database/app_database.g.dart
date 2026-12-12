@@ -3734,6 +3734,491 @@ class CollectionEntriesCompanion
   }
 }
 
+class $ActivityDaysTable extends ActivityDays
+    with TableInfo<$ActivityDaysTable, ActivityDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivityDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _chapterIdMeta = const VerificationMeta(
+    'chapterId',
+  );
+  @override
+  late final GeneratedColumn<int> chapterId = GeneratedColumn<int>(
+    'chapter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES chapters (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [chapterId, day];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activity_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActivityDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('chapter_id')) {
+      context.handle(
+        _chapterIdMeta,
+        chapterId.isAcceptableOrUnknown(data['chapter_id']!, _chapterIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chapterIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {chapterId, day};
+  @override
+  ActivityDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActivityDay(
+      chapterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day'],
+      )!,
+    );
+  }
+
+  @override
+  $ActivityDaysTable createAlias(String alias) {
+    return $ActivityDaysTable(attachedDatabase, alias);
+  }
+}
+
+class ActivityDay extends DataClass implements Insertable<ActivityDay> {
+  final int chapterId;
+  final int day;
+  const ActivityDay({required this.chapterId, required this.day});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chapter_id'] = Variable<int>(chapterId);
+    map['day'] = Variable<int>(day);
+    return map;
+  }
+
+  ActivityDaysCompanion toCompanion(bool nullToAbsent) {
+    return ActivityDaysCompanion(chapterId: Value(chapterId), day: Value(day));
+  }
+
+  factory ActivityDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActivityDay(
+      chapterId: serializer.fromJson<int>(json['chapterId']),
+      day: serializer.fromJson<int>(json['day']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chapterId': serializer.toJson<int>(chapterId),
+      'day': serializer.toJson<int>(day),
+    };
+  }
+
+  ActivityDay copyWith({int? chapterId, int? day}) =>
+      ActivityDay(chapterId: chapterId ?? this.chapterId, day: day ?? this.day);
+  ActivityDay copyWithCompanion(ActivityDaysCompanion data) {
+    return ActivityDay(
+      chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
+      day: data.day.present ? data.day.value : this.day,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityDay(')
+          ..write('chapterId: $chapterId, ')
+          ..write('day: $day')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chapterId, day);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityDay &&
+          other.chapterId == this.chapterId &&
+          other.day == this.day);
+}
+
+class ActivityDaysCompanion extends UpdateCompanion<ActivityDay> {
+  final Value<int> chapterId;
+  final Value<int> day;
+  final Value<int> rowid;
+  const ActivityDaysCompanion({
+    this.chapterId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActivityDaysCompanion.insert({
+    required int chapterId,
+    required int day,
+    this.rowid = const Value.absent(),
+  }) : chapterId = Value(chapterId),
+       day = Value(day);
+  static Insertable<ActivityDay> custom({
+    Expression<int>? chapterId,
+    Expression<int>? day,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chapterId != null) 'chapter_id': chapterId,
+      if (day != null) 'day': day,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActivityDaysCompanion copyWith({
+    Value<int>? chapterId,
+    Value<int>? day,
+    Value<int>? rowid,
+  }) {
+    return ActivityDaysCompanion(
+      chapterId: chapterId ?? this.chapterId,
+      day: day ?? this.day,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chapterId.present) {
+      map['chapter_id'] = Variable<int>(chapterId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityDaysCompanion(')
+          ..write('chapterId: $chapterId, ')
+          ..write('day: $day, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TrackerLinksTable extends TrackerLinks
+    with TableInfo<$TrackerLinksTable, TrackerLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackerLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _libraryIdMeta = const VerificationMeta(
+    'libraryId',
+  );
+  @override
+  late final GeneratedColumn<int> libraryId = GeneratedColumn<int>(
+    'library_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES library_entries (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaTracker, String> tracker =
+      GeneratedColumn<String>(
+        'tracker',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaTracker>($TrackerLinksTable.$convertertracker);
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [libraryId, tracker, url];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tracker_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrackerLink> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('library_id')) {
+      context.handle(
+        _libraryIdMeta,
+        libraryId.isAcceptableOrUnknown(data['library_id']!, _libraryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_libraryIdMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_urlMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {libraryId, tracker};
+  @override
+  TrackerLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrackerLink(
+      libraryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}library_id'],
+      )!,
+      tracker: $TrackerLinksTable.$convertertracker.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}tracker'],
+        )!,
+      ),
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      )!,
+    );
+  }
+
+  @override
+  $TrackerLinksTable createAlias(String alias) {
+    return $TrackerLinksTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaTracker, String, String> $convertertracker =
+      const EnumNameConverter<MediaTracker>(MediaTracker.values);
+}
+
+class TrackerLink extends DataClass implements Insertable<TrackerLink> {
+  final int libraryId;
+  final MediaTracker tracker;
+  final String url;
+  const TrackerLink({
+    required this.libraryId,
+    required this.tracker,
+    required this.url,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['library_id'] = Variable<int>(libraryId);
+    {
+      map['tracker'] = Variable<String>(
+        $TrackerLinksTable.$convertertracker.toSql(tracker),
+      );
+    }
+    map['url'] = Variable<String>(url);
+    return map;
+  }
+
+  TrackerLinksCompanion toCompanion(bool nullToAbsent) {
+    return TrackerLinksCompanion(
+      libraryId: Value(libraryId),
+      tracker: Value(tracker),
+      url: Value(url),
+    );
+  }
+
+  factory TrackerLink.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrackerLink(
+      libraryId: serializer.fromJson<int>(json['libraryId']),
+      tracker: $TrackerLinksTable.$convertertracker.fromJson(
+        serializer.fromJson<String>(json['tracker']),
+      ),
+      url: serializer.fromJson<String>(json['url']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'libraryId': serializer.toJson<int>(libraryId),
+      'tracker': serializer.toJson<String>(
+        $TrackerLinksTable.$convertertracker.toJson(tracker),
+      ),
+      'url': serializer.toJson<String>(url),
+    };
+  }
+
+  TrackerLink copyWith({int? libraryId, MediaTracker? tracker, String? url}) =>
+      TrackerLink(
+        libraryId: libraryId ?? this.libraryId,
+        tracker: tracker ?? this.tracker,
+        url: url ?? this.url,
+      );
+  TrackerLink copyWithCompanion(TrackerLinksCompanion data) {
+    return TrackerLink(
+      libraryId: data.libraryId.present ? data.libraryId.value : this.libraryId,
+      tracker: data.tracker.present ? data.tracker.value : this.tracker,
+      url: data.url.present ? data.url.value : this.url,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackerLink(')
+          ..write('libraryId: $libraryId, ')
+          ..write('tracker: $tracker, ')
+          ..write('url: $url')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(libraryId, tracker, url);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrackerLink &&
+          other.libraryId == this.libraryId &&
+          other.tracker == this.tracker &&
+          other.url == this.url);
+}
+
+class TrackerLinksCompanion extends UpdateCompanion<TrackerLink> {
+  final Value<int> libraryId;
+  final Value<MediaTracker> tracker;
+  final Value<String> url;
+  final Value<int> rowid;
+  const TrackerLinksCompanion({
+    this.libraryId = const Value.absent(),
+    this.tracker = const Value.absent(),
+    this.url = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TrackerLinksCompanion.insert({
+    required int libraryId,
+    required MediaTracker tracker,
+    required String url,
+    this.rowid = const Value.absent(),
+  }) : libraryId = Value(libraryId),
+       tracker = Value(tracker),
+       url = Value(url);
+  static Insertable<TrackerLink> custom({
+    Expression<int>? libraryId,
+    Expression<String>? tracker,
+    Expression<String>? url,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (libraryId != null) 'library_id': libraryId,
+      if (tracker != null) 'tracker': tracker,
+      if (url != null) 'url': url,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TrackerLinksCompanion copyWith({
+    Value<int>? libraryId,
+    Value<MediaTracker>? tracker,
+    Value<String>? url,
+    Value<int>? rowid,
+  }) {
+    return TrackerLinksCompanion(
+      libraryId: libraryId ?? this.libraryId,
+      tracker: tracker ?? this.tracker,
+      url: url ?? this.url,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (libraryId.present) {
+      map['library_id'] = Variable<int>(libraryId.value);
+    }
+    if (tracker.present) {
+      map['tracker'] = Variable<String>(
+        $TrackerLinksTable.$convertertracker.toSql(tracker.value),
+      );
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackerLinksCompanion(')
+          ..write('libraryId: $libraryId, ')
+          ..write('tracker: $tracker, ')
+          ..write('url: $url, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3745,6 +4230,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final $CollectionEntriesTable collectionEntries =
       $CollectionEntriesTable(this);
+  late final $ActivityDaysTable activityDays = $ActivityDaysTable(this);
+  late final $TrackerLinksTable trackerLinks = $TrackerLinksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3757,6 +4244,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     downloads,
     collections,
     collectionEntries,
+    activityDays,
+    trackerLinks,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3822,6 +4311,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('collection_entries', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'chapters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('activity_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'library_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('tracker_links', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -3965,6 +4468,24 @@ final class $$LibraryEntriesTableReferences
     final cache = $_typedResult.readTableOrNull(
       _collectionEntriesRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TrackerLinksTable, List<TrackerLink>>
+  _trackerLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.trackerLinks,
+    aliasName: 'library_entries__id__tracker_links__library_id',
+  );
+
+  $$TrackerLinksTableProcessedTableManager get trackerLinksRefs {
+    final manager = $$TrackerLinksTableTableManager(
+      $_db,
+      $_db.trackerLinks,
+    ).filter((f) => f.libraryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_trackerLinksRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4177,6 +4698,31 @@ class $$LibraryEntriesTableFilterComposer
           }) => $$CollectionEntriesTableFilterComposer(
             $db: $db,
             $table: $db.collectionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> trackerLinksRefs(
+    Expression<bool> Function($$TrackerLinksTableFilterComposer f) f,
+  ) {
+    final $$TrackerLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.trackerLinks,
+      getReferencedColumn: (t) => t.libraryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TrackerLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.trackerLinks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4467,6 +5013,31 @@ class $$LibraryEntriesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> trackerLinksRefs<T extends Object>(
+    Expression<T> Function($$TrackerLinksTableAnnotationComposer a) f,
+  ) {
+    final $$TrackerLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.trackerLinks,
+      getReferencedColumn: (t) => t.libraryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TrackerLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.trackerLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$LibraryEntriesTableTableManager
@@ -4488,6 +5059,7 @@ class $$LibraryEntriesTableTableManager
             bool bookmarksRefs,
             bool downloadsRefs,
             bool collectionEntriesRefs,
+            bool trackerLinksRefs,
           })
         > {
   $$LibraryEntriesTableTableManager(
@@ -4590,6 +5162,7 @@ class $$LibraryEntriesTableTableManager
                 bookmarksRefs = false,
                 downloadsRefs = false,
                 collectionEntriesRefs = false,
+                trackerLinksRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -4599,6 +5172,7 @@ class $$LibraryEntriesTableTableManager
                     if (bookmarksRefs) db.bookmarks,
                     if (downloadsRefs) db.downloads,
                     if (collectionEntriesRefs) db.collectionEntries,
+                    if (trackerLinksRefs) db.trackerLinks,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -4703,6 +5277,26 @@ class $$LibraryEntriesTableTableManager
                           referencedColumn: 'library_id',
                           typedResults: items,
                         ),
+                      if (trackerLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          LibraryEntryRow,
+                          $LibraryEntriesTable,
+                          TrackerLink,
+                          $TrackerLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LibraryEntriesTableReferences
+                              ._trackerLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LibraryEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).trackerLinksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'library_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4729,6 +5323,7 @@ typedef $$LibraryEntriesTableProcessedTableManager =
         bool bookmarksRefs,
         bool downloadsRefs,
         bool collectionEntriesRefs,
+        bool trackerLinksRefs,
       })
     >;
 typedef $$ChaptersTableCreateCompanionBuilder = ChaptersCompanion Function({
@@ -4825,6 +5420,24 @@ final class $$ChaptersTableReferences
     ).filter((f) => f.chapterId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_downloadsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ActivityDaysTable, List<ActivityDay>>
+  _activityDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.activityDays,
+    aliasName: 'chapters__id__activity_days__chapter_id',
+  );
+
+  $$ActivityDaysTableProcessedTableManager get activityDaysRefs {
+    final manager = $$ActivityDaysTableTableManager(
+      $_db,
+      $_db.activityDays,
+    ).filter((f) => f.chapterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_activityDaysRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4969,6 +5582,31 @@ class $$ChaptersTableFilterComposer
           }) => $$DownloadsTableFilterComposer(
             $db: $db,
             $table: $db.downloads,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> activityDaysRefs(
+    Expression<bool> Function($$ActivityDaysTableFilterComposer f) f,
+  ) {
+    final $$ActivityDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityDays,
+      getReferencedColumn: (t) => t.chapterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.activityDays,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5186,6 +5824,31 @@ class $$ChaptersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> activityDaysRefs<T extends Object>(
+    Expression<T> Function($$ActivityDaysTableAnnotationComposer a) f,
+  ) {
+    final $$ActivityDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityDays,
+      getReferencedColumn: (t) => t.chapterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activityDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ChaptersTableTableManager
@@ -5206,6 +5869,7 @@ class $$ChaptersTableTableManager
             bool historyEntriesRefs,
             bool bookmarksRefs,
             bool downloadsRefs,
+            bool activityDaysRefs,
           })
         > {
   $$ChaptersTableTableManager(_$AppDatabase db, $ChaptersTable table)
@@ -5277,6 +5941,7 @@ class $$ChaptersTableTableManager
                 historyEntriesRefs = false,
                 bookmarksRefs = false,
                 downloadsRefs = false,
+                activityDaysRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5284,6 +5949,7 @@ class $$ChaptersTableTableManager
                     if (historyEntriesRefs) db.historyEntries,
                     if (bookmarksRefs) db.bookmarks,
                     if (downloadsRefs) db.downloads,
+                    if (activityDaysRefs) db.activityDays,
                   ],
                   addJoins:
                       <
@@ -5377,6 +6043,26 @@ class $$ChaptersTableTableManager
                           referencedColumn: 'chapter_id',
                           typedResults: items,
                         ),
+                      if (activityDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ChapterRow,
+                          $ChaptersTable,
+                          ActivityDay,
+                          $ActivityDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ChaptersTableReferences
+                              ._activityDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ChaptersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).activityDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'chapter_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5402,6 +6088,7 @@ typedef $$ChaptersTableProcessedTableManager =
         bool historyEntriesRefs,
         bool bookmarksRefs,
         bool downloadsRefs,
+        bool activityDaysRefs,
       })
     >;
 typedef $$HistoryEntriesTableCreateCompanionBuilder =
@@ -7494,6 +8181,543 @@ typedef $$CollectionEntriesTableProcessedTableManager =
       CollectionMembershipRow,
       PrefetchHooks Function({bool collectionId, bool libraryId})
     >;
+typedef $$ActivityDaysTableCreateCompanionBuilder =
+    ActivityDaysCompanion Function({
+      required int chapterId,
+      required int day,
+      Value<int> rowid,
+    });
+typedef $$ActivityDaysTableUpdateCompanionBuilder =
+    ActivityDaysCompanion Function({
+      Value<int> chapterId,
+      Value<int> day,
+      Value<int> rowid,
+    });
+
+final class $$ActivityDaysTableReferences
+    extends BaseReferences<_$AppDatabase, $ActivityDaysTable, ActivityDay> {
+  $$ActivityDaysTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ChaptersTable _chapterIdTable(_$AppDatabase db) =>
+      db.chapters.createAlias('activity_days__chapter_id__chapters__id');
+
+  $$ChaptersTableProcessedTableManager get chapterId {
+    final $_column = $_itemColumn<int>('chapter_id')!;
+
+    final manager = $$ChaptersTableTableManager(
+      $_db,
+      $_db.chapters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_chapterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ActivityDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivityDaysTable> {
+  $$ActivityDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ChaptersTableFilterComposer get chapterId {
+    final $$ChaptersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableFilterComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivityDaysTable> {
+  $$ActivityDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ChaptersTableOrderingComposer get chapterId {
+    final $$ChaptersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableOrderingComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivityDaysTable> {
+  $$ActivityDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  $$ChaptersTableAnnotationComposer get chapterId {
+    final $$ChaptersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.chapterId,
+      referencedTable: $db.chapters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChaptersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.chapters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivityDaysTable,
+          ActivityDay,
+          $$ActivityDaysTableFilterComposer,
+          $$ActivityDaysTableOrderingComposer,
+          $$ActivityDaysTableAnnotationComposer,
+          $$ActivityDaysTableCreateCompanionBuilder,
+          $$ActivityDaysTableUpdateCompanionBuilder,
+          (ActivityDay, $$ActivityDaysTableReferences),
+          ActivityDay,
+          PrefetchHooks Function({bool chapterId})
+        > {
+  $$ActivityDaysTableTableManager(_$AppDatabase db, $ActivityDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivityDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivityDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivityDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> chapterId = const Value.absent(),
+                Value<int> day = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityDaysCompanion(
+                chapterId: chapterId,
+                day: day,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int chapterId,
+                required int day,
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityDaysCompanion.insert(
+                chapterId: chapterId,
+                day: day,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ActivityDaysTable, ActivityDay>(table),
+                  $$ActivityDaysTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({chapterId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (chapterId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.chapterId,
+                        referencedTable: $$ActivityDaysTableReferences
+                            ._chapterIdTable(db),
+                        referencedColumn: $$ActivityDaysTableReferences
+                            ._chapterIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ActivityDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivityDaysTable,
+      ActivityDay,
+      $$ActivityDaysTableFilterComposer,
+      $$ActivityDaysTableOrderingComposer,
+      $$ActivityDaysTableAnnotationComposer,
+      $$ActivityDaysTableCreateCompanionBuilder,
+      $$ActivityDaysTableUpdateCompanionBuilder,
+      (ActivityDay, $$ActivityDaysTableReferences),
+      ActivityDay,
+      PrefetchHooks Function({bool chapterId})
+    >;
+typedef $$TrackerLinksTableCreateCompanionBuilder =
+    TrackerLinksCompanion Function({
+      required int libraryId,
+      required MediaTracker tracker,
+      required String url,
+      Value<int> rowid,
+    });
+typedef $$TrackerLinksTableUpdateCompanionBuilder =
+    TrackerLinksCompanion Function({
+      Value<int> libraryId,
+      Value<MediaTracker> tracker,
+      Value<String> url,
+      Value<int> rowid,
+    });
+
+final class $$TrackerLinksTableReferences
+    extends BaseReferences<_$AppDatabase, $TrackerLinksTable, TrackerLink> {
+  $$TrackerLinksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $LibraryEntriesTable _libraryIdTable(_$AppDatabase db) => db
+      .libraryEntries
+      .createAlias('tracker_links__library_id__library_entries__id');
+
+  $$LibraryEntriesTableProcessedTableManager get libraryId {
+    final $_column = $_itemColumn<int>('library_id')!;
+
+    final manager = $$LibraryEntriesTableTableManager(
+      $_db,
+      $_db.libraryEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_libraryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TrackerLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $TrackerLinksTable> {
+  $$TrackerLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<MediaTracker, MediaTracker, String>
+  get tracker => $composableBuilder(
+    column: $table.tracker,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$LibraryEntriesTableFilterComposer get libraryId {
+    final $$LibraryEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.libraryId,
+      referencedTable: $db.libraryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LibraryEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.libraryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackerLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrackerLinksTable> {
+  $$TrackerLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tracker => $composableBuilder(
+    column: $table.tracker,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$LibraryEntriesTableOrderingComposer get libraryId {
+    final $$LibraryEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.libraryId,
+      referencedTable: $db.libraryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LibraryEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.libraryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackerLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrackerLinksTable> {
+  $$TrackerLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<MediaTracker, String> get tracker =>
+      $composableBuilder(column: $table.tracker, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  $$LibraryEntriesTableAnnotationComposer get libraryId {
+    final $$LibraryEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.libraryId,
+      referencedTable: $db.libraryEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LibraryEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.libraryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackerLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TrackerLinksTable,
+          TrackerLink,
+          $$TrackerLinksTableFilterComposer,
+          $$TrackerLinksTableOrderingComposer,
+          $$TrackerLinksTableAnnotationComposer,
+          $$TrackerLinksTableCreateCompanionBuilder,
+          $$TrackerLinksTableUpdateCompanionBuilder,
+          (TrackerLink, $$TrackerLinksTableReferences),
+          TrackerLink,
+          PrefetchHooks Function({bool libraryId})
+        > {
+  $$TrackerLinksTableTableManager(_$AppDatabase db, $TrackerLinksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrackerLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrackerLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrackerLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> libraryId = const Value.absent(),
+                Value<MediaTracker> tracker = const Value.absent(),
+                Value<String> url = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TrackerLinksCompanion(
+                libraryId: libraryId,
+                tracker: tracker,
+                url: url,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int libraryId,
+                required MediaTracker tracker,
+                required String url,
+                Value<int> rowid = const Value.absent(),
+              }) => TrackerLinksCompanion.insert(
+                libraryId: libraryId,
+                tracker: tracker,
+                url: url,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TrackerLinksTable, TrackerLink>(table),
+                  $$TrackerLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({libraryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (libraryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.libraryId,
+                        referencedTable: $$TrackerLinksTableReferences
+                            ._libraryIdTable(db),
+                        referencedColumn: $$TrackerLinksTableReferences
+                            ._libraryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TrackerLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TrackerLinksTable,
+      TrackerLink,
+      $$TrackerLinksTableFilterComposer,
+      $$TrackerLinksTableOrderingComposer,
+      $$TrackerLinksTableAnnotationComposer,
+      $$TrackerLinksTableCreateCompanionBuilder,
+      $$TrackerLinksTableUpdateCompanionBuilder,
+      (TrackerLink, $$TrackerLinksTableReferences),
+      TrackerLink,
+      PrefetchHooks Function({bool libraryId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7512,4 +8736,8 @@ class $AppDatabaseManager {
       $$CollectionsTableTableManager(_db, _db.collections);
   $$CollectionEntriesTableTableManager get collectionEntries =>
       $$CollectionEntriesTableTableManager(_db, _db.collectionEntries);
+  $$ActivityDaysTableTableManager get activityDays =>
+      $$ActivityDaysTableTableManager(_db, _db.activityDays);
+  $$TrackerLinksTableTableManager get trackerLinks =>
+      $$TrackerLinksTableTableManager(_db, _db.trackerLinks);
 }

@@ -6,7 +6,9 @@ import 'package:path/path.dart' as p;
 
 import '../../domain/entities/content_type.dart';
 import '../../domain/entities/download_task.dart';
+import '../../domain/entities/media_tracker.dart';
 import '../storage/app_paths.dart';
+import '../utils/calendar_day.dart';
 
 part 'app_database.g.dart';
 
@@ -147,6 +149,25 @@ class CollectionEntries extends Table {
   Set<Column> get primaryKey => {collectionId, libraryId};
 }
 
+class ActivityDays extends Table {
+  IntColumn get chapterId =>
+      integer().references(Chapters, #id, onDelete: KeyAction.cascade)();
+  IntColumn get day => integer()();
+
+  @override
+  Set<Column> get primaryKey => {chapterId, day};
+}
+
+class TrackerLinks extends Table {
+  IntColumn get libraryId =>
+      integer().references(LibraryEntries, #id, onDelete: KeyAction.cascade)();
+  TextColumn get tracker => textEnum<MediaTracker>()();
+  TextColumn get url => text()();
+
+  @override
+  Set<Column> get primaryKey => {libraryId, tracker};
+}
+
 @DriftDatabase(
   tables: [
     LibraryEntries,
@@ -156,6 +177,8 @@ class CollectionEntries extends Table {
     Downloads,
     Collections,
     CollectionEntries,
+    ActivityDays,
+    TrackerLinks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -174,7 +197,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -196,6 +219,24 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await migrator.createTable(collections);
         await migrator.createTable(collectionEntries);
+      }
+      if (from < 6) {
+        await transaction(() async {
+          await migrator.createTable(activityDays);
+          await migrator.createTable(trackerLinks);
+          for (final (table, column, chapter) in [
+            ('history_entries', 'updated_at', 'chapter_id'),
+            ('chapters', 'read_at', 'id'),
+          ]) {
+            await customStatement('''
+              INSERT OR IGNORE INTO activity_days (chapter_id, day)
+              SELECT $chapter,
+                CAST(strftime('%s', date($column, 'unixepoch', 'localtime'))
+                AS INTEGER) / 86400
+              FROM $table WHERE $column IS NOT NULL
+            ''');
+          }
+        });
       }
     },
     beforeOpen: (details) async {
@@ -389,6 +430,8 @@ class AppDatabase extends _$AppDatabase {
       await (update(libraryEntries)..where((t) => t.id.equals(libraryId)))
           .write(LibraryEntriesCompanion(updatedAt: Value(now)));
 
+      await noteActivity(chapterId, calendarDay(now));
+
       if (completed) {
         await (update(chapters)..where((t) => t.id.equals(chapterId))).write(
           ChaptersCompanion(readAt: Value(now)),
@@ -420,6 +463,12 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> clearHistoryFor(int libraryId) async {
     await transaction(() async {
+      final chapterIds = selectOnly(chapters)
+        ..addColumns([chapters.id])
+        ..where(chapters.libraryId.equals(libraryId));
+      await (delete(
+        activityDays,
+      )..where((t) => t.chapterId.isInQuery(chapterIds))).go();
       await (delete(
         historyEntries,
       )..where((t) => t.libraryId.equals(libraryId))).go();
@@ -431,6 +480,9 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteHistoryEntry(int libraryId, int chapterId) async {
     await transaction(() async {
+      await (delete(
+        activityDays,
+      )..where((t) => t.chapterId.equals(chapterId))).go();
       await (delete(historyEntries)..where(
             (t) =>
                 t.libraryId.equals(libraryId) & t.chapterId.equals(chapterId),
@@ -446,10 +498,44 @@ class AppDatabase extends _$AppDatabase {
   Future<void> clearAllHistory() async {
     await transaction(() async {
       await delete(historyEntries).go();
+      await delete(activityDays).go();
       await update(chapters)
           .write(const ChaptersCompanion(readAt: Value(null)));
     });
   }
+
+  Future<void> noteActivity(int chapterId, int day) =>
+      into(activityDays).insert(
+        ActivityDaysCompanion.insert(chapterId: chapterId, day: day),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+  Stream<List<int>> watchActivityDays() {
+    final query = selectOnly(activityDays, distinct: true)
+      ..addColumns([activityDays.day])
+      ..orderBy([OrderingTerm.asc(activityDays.day)]);
+    return query.map((row) => row.read(activityDays.day)!).watch();
+  }
+
+  Stream<List<TrackerLink>> watchTrackers(int libraryId) => (select(
+    trackerLinks,
+  )..where((t) => t.libraryId.equals(libraryId))).watch();
+
+  Future<void> saveTracker(int libraryId, MediaTracker tracker, String url) =>
+      into(trackerLinks).insertOnConflictUpdate(
+        TrackerLinksCompanion.insert(
+          libraryId: libraryId,
+          tracker: tracker,
+          url: url,
+        ),
+      );
+
+  Future<void> removeTracker(int libraryId, MediaTracker tracker) =>
+      (delete(trackerLinks)..where(
+            (t) =>
+                t.libraryId.equals(libraryId) & t.tracker.equalsValue(tracker),
+          ))
+          .go();
 
   // --- collections -----------------------------------------------------------
 
