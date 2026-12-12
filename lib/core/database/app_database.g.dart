@@ -151,6 +151,30 @@ class $LibraryEntriesTable extends LibraryEntries
     requiredDuringInsert: false,
     defaultValue: const Constant('[]'),
   );
+  static const VerificationMeta _lastCheckedAtMeta = const VerificationMeta(
+    'lastCheckedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastCheckedAt =
+      GeneratedColumn<DateTime>(
+        'last_checked_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _newChapterCountMeta = const VerificationMeta(
+    'newChapterCount',
+  );
+  @override
+  late final GeneratedColumn<int> newChapterCount = GeneratedColumn<int>(
+    'new_chapter_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _addedAtMeta = const VerificationMeta(
     'addedAt',
   );
@@ -189,6 +213,8 @@ class $LibraryEntriesTable extends LibraryEntries
     isAdult,
     category,
     tags,
+    lastCheckedAt,
+    newChapterCount,
     addedAt,
     updatedAt,
   ];
@@ -274,6 +300,24 @@ class $LibraryEntriesTable extends LibraryEntries
         tags.isAcceptableOrUnknown(data['tags']!, _tagsMeta),
       );
     }
+    if (data.containsKey('last_checked_at')) {
+      context.handle(
+        _lastCheckedAtMeta,
+        lastCheckedAt.isAcceptableOrUnknown(
+          data['last_checked_at']!,
+          _lastCheckedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('new_chapter_count')) {
+      context.handle(
+        _newChapterCountMeta,
+        newChapterCount.isAcceptableOrUnknown(
+          data['new_chapter_count']!,
+          _newChapterCountMeta,
+        ),
+      );
+    }
     if (data.containsKey('added_at')) {
       context.handle(
         _addedAtMeta,
@@ -345,6 +389,14 @@ class $LibraryEntriesTable extends LibraryEntries
         DriftSqlType.string,
         data['${effectivePrefix}tags'],
       )!,
+      lastCheckedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_checked_at'],
+      ),
+      newChapterCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}new_chapter_count'],
+      )!,
       addedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}added_at'],
@@ -378,6 +430,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
   final bool isAdult;
   final String? category;
   final String tags;
+  final DateTime? lastCheckedAt;
+  final int newChapterCount;
   final DateTime addedAt;
   final DateTime updatedAt;
   const LibraryEntryRow({
@@ -393,6 +447,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
     required this.isAdult,
     this.category,
     required this.tags,
+    this.lastCheckedAt,
+    required this.newChapterCount,
     required this.addedAt,
     required this.updatedAt,
   });
@@ -421,6 +477,10 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
       map['category'] = Variable<String>(category);
     }
     map['tags'] = Variable<String>(tags);
+    if (!nullToAbsent || lastCheckedAt != null) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt);
+    }
+    map['new_chapter_count'] = Variable<int>(newChapterCount);
     map['added_at'] = Variable<DateTime>(addedAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -446,6 +506,10 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
           ? const Value.absent()
           : Value(category),
       tags: Value(tags),
+      lastCheckedAt: lastCheckedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCheckedAt),
+      newChapterCount: Value(newChapterCount),
       addedAt: Value(addedAt),
       updatedAt: Value(updatedAt),
     );
@@ -471,6 +535,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
       isAdult: serializer.fromJson<bool>(json['isAdult']),
       category: serializer.fromJson<String?>(json['category']),
       tags: serializer.fromJson<String>(json['tags']),
+      lastCheckedAt: serializer.fromJson<DateTime?>(json['lastCheckedAt']),
+      newChapterCount: serializer.fromJson<int>(json['newChapterCount']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -493,6 +559,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
       'isAdult': serializer.toJson<bool>(isAdult),
       'category': serializer.toJson<String?>(category),
       'tags': serializer.toJson<String>(tags),
+      'lastCheckedAt': serializer.toJson<DateTime?>(lastCheckedAt),
+      'newChapterCount': serializer.toJson<int>(newChapterCount),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -511,6 +579,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
     bool? isAdult,
     Value<String?> category = const Value.absent(),
     String? tags,
+    Value<DateTime?> lastCheckedAt = const Value.absent(),
+    int? newChapterCount,
     DateTime? addedAt,
     DateTime? updatedAt,
   }) => LibraryEntryRow(
@@ -526,6 +596,10 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
     isAdult: isAdult ?? this.isAdult,
     category: category.present ? category.value : this.category,
     tags: tags ?? this.tags,
+    lastCheckedAt: lastCheckedAt.present
+        ? lastCheckedAt.value
+        : this.lastCheckedAt,
+    newChapterCount: newChapterCount ?? this.newChapterCount,
     addedAt: addedAt ?? this.addedAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -547,6 +621,12 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
       isAdult: data.isAdult.present ? data.isAdult.value : this.isAdult,
       category: data.category.present ? data.category.value : this.category,
       tags: data.tags.present ? data.tags.value : this.tags,
+      lastCheckedAt: data.lastCheckedAt.present
+          ? data.lastCheckedAt.value
+          : this.lastCheckedAt,
+      newChapterCount: data.newChapterCount.present
+          ? data.newChapterCount.value
+          : this.newChapterCount,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -567,6 +647,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
           ..write('isAdult: $isAdult, ')
           ..write('category: $category, ')
           ..write('tags: $tags, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
+          ..write('newChapterCount: $newChapterCount, ')
           ..write('addedAt: $addedAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -587,6 +669,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
     isAdult,
     category,
     tags,
+    lastCheckedAt,
+    newChapterCount,
     addedAt,
     updatedAt,
   );
@@ -606,6 +690,8 @@ class LibraryEntryRow extends DataClass implements Insertable<LibraryEntryRow> {
           other.isAdult == this.isAdult &&
           other.category == this.category &&
           other.tags == this.tags &&
+          other.lastCheckedAt == this.lastCheckedAt &&
+          other.newChapterCount == this.newChapterCount &&
           other.addedAt == this.addedAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -623,6 +709,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
   final Value<bool> isAdult;
   final Value<String?> category;
   final Value<String> tags;
+  final Value<DateTime?> lastCheckedAt;
+  final Value<int> newChapterCount;
   final Value<DateTime> addedAt;
   final Value<DateTime> updatedAt;
   const LibraryEntriesCompanion({
@@ -638,6 +726,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
     this.isAdult = const Value.absent(),
     this.category = const Value.absent(),
     this.tags = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
+    this.newChapterCount = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -654,6 +744,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
     this.isAdult = const Value.absent(),
     this.category = const Value.absent(),
     this.tags = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
+    this.newChapterCount = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : title = Value(title),
@@ -672,6 +764,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
     Expression<bool>? isAdult,
     Expression<String>? category,
     Expression<String>? tags,
+    Expression<DateTime>? lastCheckedAt,
+    Expression<int>? newChapterCount,
     Expression<DateTime>? addedAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -688,6 +782,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
       if (isAdult != null) 'is_adult': isAdult,
       if (category != null) 'category': category,
       if (tags != null) 'tags': tags,
+      if (lastCheckedAt != null) 'last_checked_at': lastCheckedAt,
+      if (newChapterCount != null) 'new_chapter_count': newChapterCount,
       if (addedAt != null) 'added_at': addedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -706,6 +802,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
     Value<bool>? isAdult,
     Value<String?>? category,
     Value<String>? tags,
+    Value<DateTime?>? lastCheckedAt,
+    Value<int>? newChapterCount,
     Value<DateTime>? addedAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -722,6 +820,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
       isAdult: isAdult ?? this.isAdult,
       category: category ?? this.category,
       tags: tags ?? this.tags,
+      lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+      newChapterCount: newChapterCount ?? this.newChapterCount,
       addedAt: addedAt ?? this.addedAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -768,6 +868,12 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
     if (tags.present) {
       map['tags'] = Variable<String>(tags.value);
     }
+    if (lastCheckedAt.present) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt.value);
+    }
+    if (newChapterCount.present) {
+      map['new_chapter_count'] = Variable<int>(newChapterCount.value);
+    }
     if (addedAt.present) {
       map['added_at'] = Variable<DateTime>(addedAt.value);
     }
@@ -792,6 +898,8 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntryRow> {
           ..write('isAdult: $isAdult, ')
           ..write('category: $category, ')
           ..write('tags: $tags, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
+          ..write('newChapterCount: $newChapterCount, ')
           ..write('addedAt: $addedAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -3073,6 +3181,8 @@ typedef $$LibraryEntriesTableCreateCompanionBuilder =
       Value<bool> isAdult,
       Value<String?> category,
       Value<String> tags,
+      Value<DateTime?> lastCheckedAt,
+      Value<int> newChapterCount,
       Value<DateTime> addedAt,
       Value<DateTime> updatedAt,
     });
@@ -3090,6 +3200,8 @@ typedef $$LibraryEntriesTableUpdateCompanionBuilder =
       Value<bool> isAdult,
       Value<String?> category,
       Value<String> tags,
+      Value<DateTime?> lastCheckedAt,
+      Value<int> newChapterCount,
       Value<DateTime> addedAt,
       Value<DateTime> updatedAt,
     });
@@ -3243,6 +3355,16 @@ class $$LibraryEntriesTableFilterComposer
 
   ColumnFilters<String> get tags => $composableBuilder(
     column: $table.tags,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get newChapterCount => $composableBuilder(
+    column: $table.newChapterCount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3426,6 +3548,16 @@ class $$LibraryEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get newChapterCount => $composableBuilder(
+    column: $table.newChapterCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get addedAt => $composableBuilder(
     column: $table.addedAt,
     builder: (column) => ColumnOrderings(column),
@@ -3485,6 +3617,16 @@ class $$LibraryEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get tags =>
       $composableBuilder(column: $table.tags, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get newChapterCount => $composableBuilder(
+    column: $table.newChapterCount,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get addedAt =>
       $composableBuilder(column: $table.addedAt, builder: (column) => column);
@@ -3640,6 +3782,8 @@ class $$LibraryEntriesTableTableManager
                 Value<bool> isAdult = const Value.absent(),
                 Value<String?> category = const Value.absent(),
                 Value<String> tags = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
+                Value<int> newChapterCount = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => LibraryEntriesCompanion(
@@ -3655,6 +3799,8 @@ class $$LibraryEntriesTableTableManager
                 isAdult: isAdult,
                 category: category,
                 tags: tags,
+                lastCheckedAt: lastCheckedAt,
+                newChapterCount: newChapterCount,
                 addedAt: addedAt,
                 updatedAt: updatedAt,
               ),
@@ -3672,6 +3818,8 @@ class $$LibraryEntriesTableTableManager
                 Value<bool> isAdult = const Value.absent(),
                 Value<String?> category = const Value.absent(),
                 Value<String> tags = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
+                Value<int> newChapterCount = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => LibraryEntriesCompanion.insert(
@@ -3687,6 +3835,8 @@ class $$LibraryEntriesTableTableManager
                 isAdult: isAdult,
                 category: category,
                 tags: tags,
+                lastCheckedAt: lastCheckedAt,
+                newChapterCount: newChapterCount,
                 addedAt: addedAt,
                 updatedAt: updatedAt,
               ),

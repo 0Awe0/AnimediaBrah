@@ -25,6 +25,8 @@ class LibraryEntries extends Table {
   BoolColumn get isAdult => boolean().withDefault(const Constant(false))();
   TextColumn get category => text().nullable()();
   TextColumn get tags => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get lastCheckedAt => dateTime().nullable()();
+  IntColumn get newChapterCount => integer().withDefault(const Constant(0))();
   DateTimeColumn get addedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -129,7 +131,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -140,6 +142,13 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await migrator.createTable(downloads);
+      }
+      if (from < 4) {
+        await migrator.addColumn(libraryEntries, libraryEntries.lastCheckedAt);
+        await migrator.addColumn(
+          libraryEntries,
+          libraryEntries.newChapterCount,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -191,6 +200,27 @@ class AppDatabase extends _$AppDatabase {
         isFavorite: Value(favorite),
         updatedAt: Value(DateTime.now()),
       ),
+    );
+  }
+
+  /// Records a check result so the library can badge new chapters.
+  Future<void> recordUpdateCheck(
+    int id, {
+    required DateTime checkedAt,
+    required int newChapterCount,
+  }) {
+    return (update(libraryEntries)..where((t) => t.id.equals(id))).write(
+      LibraryEntriesCompanion(
+        lastCheckedAt: Value(checkedAt),
+        newChapterCount: Value(newChapterCount),
+      ),
+    );
+  }
+
+  /// Clears the new-chapter badge after the user opens the title.
+  Future<void> markUpdatesSeen(int id) {
+    return (update(libraryEntries)..where((t) => t.id.equals(id))).write(
+      const LibraryEntriesCompanion(newChapterCount: Value(0)),
     );
   }
 

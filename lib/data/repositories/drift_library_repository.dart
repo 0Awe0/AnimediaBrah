@@ -63,6 +63,12 @@ class DriftLibraryRepository implements LibraryRepository {
       isAdult: Value(preserveUserFields ? existing.isAdult : entry.isAdult),
       category: Value(preserveUserFields ? existing.category : entry.category),
       tags: Value(preserveUserFields ? existing.tags : jsonEncode(entry.tags)),
+      lastCheckedAt: Value(
+        preserveUserFields ? existing.lastCheckedAt : entry.lastCheckedAt,
+      ),
+      newChapterCount: Value(
+        preserveUserFields ? existing.newChapterCount : entry.newChapterCount,
+      ),
       addedAt: Value(existing?.addedAt ?? entry.addedAt ?? now),
       updatedAt: Value(now),
     );
@@ -81,6 +87,22 @@ class DriftLibraryRepository implements LibraryRepository {
   @override
   Future<void> setFavorite(int id, bool favorite) =>
       _db.setFavorite(id, favorite);
+
+  @override
+  Future<void> recordUpdateCheck(
+    int libraryId, {
+    required DateTime checkedAt,
+    required int newChapterCount,
+  }) {
+    return _db.recordUpdateCheck(
+      libraryId,
+      checkedAt: checkedAt,
+      newChapterCount: newChapterCount,
+    );
+  }
+
+  @override
+  Future<void> markUpdatesSeen(int libraryId) => _db.markUpdatesSeen(libraryId);
 
   @override
   Stream<List<Chapter>> watchChapters(int libraryId) {
@@ -215,6 +237,8 @@ class DriftLibraryRepository implements LibraryRepository {
       isAdult: row.isAdult,
       category: row.category,
       tags: _decodeTags(row.tags),
+      lastCheckedAt: row.lastCheckedAt,
+      newChapterCount: row.newChapterCount,
       addedAt: row.addedAt,
       updatedAt: row.updatedAt,
     );

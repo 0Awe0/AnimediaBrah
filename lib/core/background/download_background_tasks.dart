@@ -4,37 +4,62 @@ import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../app/download_wiring.dart';
+import '../../app/update_wiring.dart';
 import '../../core/database/app_database.dart';
 import '../../domain/services/download_scheduler.dart';
 
 /// Name Workmanager passes to [downloadCallbackDispatcher].
 const String downloadBackgroundTask = 'animediabrah.downloads';
 
+/// Name of the periodic library update check.
+const String updateBackgroundTask = 'animediabrah.updates';
+
 @pragma('vm:entry-point')
 void downloadCallbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
-    if (taskName != downloadBackgroundTask) {
-      return true;
+    if (taskName == downloadBackgroundTask) {
+      return _runDownloadQueue();
     }
-
-    WidgetsFlutterBinding.ensureInitialized();
-    final database = AppDatabase();
-    final manager = createDownloadManager(
-      database: database,
-      recoverInterruptedOnStart: false,
-    );
-
-    try {
-      await manager.processQueue();
-      return true;
-    } catch (_) {
-      // Returning false lets Workmanager retry with its backoff policy.
-      return false;
-    } finally {
-      manager.dispose();
-      await database.close();
+    if (taskName == updateBackgroundTask) {
+      return _runUpdateCheck();
     }
+    return true;
   });
+}
+
+Future<bool> _runDownloadQueue() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final database = AppDatabase();
+  final manager = createDownloadManager(
+    database: database,
+    recoverInterruptedOnStart: false,
+  );
+
+  try {
+    await manager.processQueue();
+    return true;
+  } catch (_) {
+    // Returning false lets Workmanager retry with its backoff policy.
+    return false;
+  } finally {
+    manager.dispose();
+    await database.close();
+  }
+}
+
+Future<bool> _runUpdateCheck() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final database = AppDatabase();
+  final coordinator = createUpdateCoordinator(database: database);
+
+  try {
+    await coordinator.checkIfEnabled();
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    await database.close();
+  }
 }
 
 /// Asks Android's Workmanager to run the queue. Other platforms process the
@@ -71,5 +96,18 @@ Future<void> initializeBackgroundDownloads() async {
     await Workmanager().initialize(downloadCallbackDispatcher);
   } catch (_) {
     // A missing Workmanager registration must not block app startup.
+  }
+
+  try {
+    await Workmanager().registerPeriodicTask(
+      'animediabrah-updates',
+      updateBackgroundTask,
+      frequency: const Duration(hours: 12),
+      initialDelay: const Duration(minutes: 30),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      constraints: Constraints(networkType: NetworkType.connected),
+    );
+  } catch (_) {
+    // Periodic update checks are best-effort.
   }
 }

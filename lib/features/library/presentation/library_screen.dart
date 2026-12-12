@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,9 +14,11 @@ import '../../downloads/presentation/download_providers.dart';
 import '../domain/library_filter.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
+import 'update_providers.dart';
 import 'widgets/library_card.dart';
 import 'widgets/library_filter_sheet.dart';
 import 'widgets/library_tab_bar.dart';
+import 'widgets/library_updates_sheet.dart';
 
 /// The user's saved titles, grouped by content type and narrowed with filters.
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -26,6 +30,17 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   LibrarySelection _selection = const LibrarySelection();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      unawaited(ref.read(updateCheckProvider.notifier).autoCheck());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +66,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final counts = {
       for (final tab in LibraryTab.values) tab: items.where(tab.matches).length,
     };
+    final newChapters = items.fold(
+      0,
+      (total, item) => total + item.newChapterCount,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -90,6 +109,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ],
                       ),
                     ),
+                    _UpdatesButton(count: newChapters, onPressed: _openUpdates),
+                    const SizedBox(width: AppSpacing.xs),
                     _FilterButton(
                       activeCount: _selection.filter.activeCount,
                       onPressed: () => _openFilters(items, categories, tags),
@@ -208,6 +229,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
+  Future<void> _openUpdates() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.colors.surface,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => const LibraryUpdatesSheet(),
+    );
+  }
+
   void _clearFilters() {
     setState(() {
       _selection = LibrarySelection(tab: _selection.tab);
@@ -226,6 +257,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (chapterId == null) {
       _showMessage('This title has no chapters yet.');
       return;
+    }
+
+    final entryId = item.entry.id;
+    if (entryId != null && item.hasUpdates) {
+      unawaited(ref.read(libraryRepositoryProvider).markUpdatesSeen(entryId));
     }
     context.push('/read/$chapterId');
   }
@@ -412,6 +448,49 @@ class _LibraryActionSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
         ],
       ),
+    );
+  }
+}
+
+class _UpdatesButton extends StatelessWidget {
+  const _UpdatesButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton.filledTonal(
+          key: const Key('library-updates-button'),
+          tooltip: 'Library updates',
+          onPressed: onPressed,
+          icon: const Icon(AppIcons.bell),
+        ),
+        if (count > 0)
+          Positioned(
+            top: -2,
+            right: -2,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: AppRadii.pillRadius,
+              ),
+              child: Text(
+                '$count',
+                style: context.textTheme.labelSmall?.copyWith(
+                  color: colors.onPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

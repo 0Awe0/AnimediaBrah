@@ -15,6 +15,8 @@ class LibraryEntry {
     this.isAdult = false,
     this.category,
     this.tags = const [],
+    this.lastCheckedAt,
+    this.newChapterCount = 0,
     this.addedAt,
     this.updatedAt,
   });
@@ -31,6 +33,8 @@ class LibraryEntry {
   final bool isAdult;
   final String? category;
   final List<String> tags;
+  final DateTime? lastCheckedAt;
+  final int newChapterCount;
   final DateTime? addedAt;
   final DateTime? updatedAt;
 
@@ -47,6 +51,8 @@ class LibraryEntry {
     bool? isAdult,
     String? category,
     List<String>? tags,
+    DateTime? lastCheckedAt,
+    int? newChapterCount,
     DateTime? addedAt,
     DateTime? updatedAt,
   }) {
@@ -63,6 +69,8 @@ class LibraryEntry {
       isAdult: isAdult ?? this.isAdult,
       category: category ?? this.category,
       tags: tags ?? this.tags,
+      lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+      newChapterCount: newChapterCount ?? this.newChapterCount,
       addedAt: addedAt ?? this.addedAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

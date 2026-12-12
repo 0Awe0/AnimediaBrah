@@ -144,6 +144,12 @@ class LibraryCard extends StatelessWidget {
                 child: _offlineBadge(context),
               ),
             ),
+          if (item.hasUpdates)
+            Positioned(
+              right: AppSpacing.xs,
+              bottom: AppSpacing.sm,
+              child: _updateBadge(context),
+            ),
           if (item.isStarted)
             Positioned(
               left: 0,
@@ -239,6 +245,32 @@ class LibraryCard extends StatelessWidget {
     );
   }
 
+  Widget _updateBadge(BuildContext context) {
+    final colors = context.colors;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.primary,
+        borderRadius: AppRadii.pillRadius,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(AppIcons.sparkle, size: 10, color: colors.onPrimary),
+          const SizedBox(width: 2),
+          Text(
+            '${item.newChapterCount} new',
+            style: context.textTheme.labelSmall?.copyWith(
+              color: colors.onPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _menuButton(BuildContext context) {
     final colors = context.colors;
 
@@ -264,6 +296,7 @@ class LibraryCard extends StatelessWidget {
       if (item.isFavorite) 'Favorite',
       if (item.entry.isAdult) 'Adult',
       if (item.hasDownloads) '${item.downloadedCount} downloaded',
+      if (item.hasUpdates) '${item.newChapterCount} new chapters',
     ];
     return parts.join(', ');
   }

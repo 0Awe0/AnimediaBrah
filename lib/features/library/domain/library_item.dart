@@ -26,6 +26,11 @@ class LibraryItem {
 
   bool get hasDownloads => downloadedCount > 0;
 
+  /// Chapters discovered by the latest update check and not opened yet.
+  int get newChapterCount => entry.newChapterCount;
+
+  bool get hasUpdates => newChapterCount > 0;
+
   bool get isFavorite => entry.isFavorite;
 
   bool get isStarted => history != null;

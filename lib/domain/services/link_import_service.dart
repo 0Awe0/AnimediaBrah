@@ -4,6 +4,7 @@ import '../entities/chapter.dart';
 import '../entities/content_type.dart';
 import '../entities/library_entry.dart';
 import '../repositories/library_repository.dart';
+import 'chapter_drafts.dart';
 import 'content_type_detector.dart';
 
 /// A user-facing import failure. [message] is safe to show in a snackbar or
@@ -108,7 +109,7 @@ class LinkImportService {
       description: page.description?.trim() ?? '',
       coverUrl: page.coverUrl,
       author: author == null || author.isEmpty ? null : author,
-      chapters: _chapterDrafts(page, detection.type),
+      chapters: chapterDraftsFor(page, detection.type),
       existingEntryId: existing?.id,
     );
   }
@@ -171,34 +172,5 @@ class LinkImportService {
       return declared;
     }
     return url.host.replaceFirst(RegExp(r'^www\.'), '');
-  }
-
-  List<ChapterDraft> _chapterDrafts(ExtractedPage page, ContentType type) {
-    if (page.chapters.isNotEmpty) {
-      return [
-        for (final chapter in page.chapters)
-          ChapterDraft(
-            title: chapter.title,
-            number: chapter.number,
-            url: chapter.url.toString(),
-            durationSeconds: chapter.durationSeconds,
-          ),
-      ];
-    }
-
-    if (page.hasReadableContent) {
-      return [
-        ChapterDraft(
-          title: switch (type) {
-            ContentType.anime => 'Episode 1',
-            ContentType.manga || ContentType.novel => 'Chapter 1',
-          },
-          number: '1',
-          url: page.url.toString(),
-        ),
-      ];
-    }
-
-    return const [];
   }
 }

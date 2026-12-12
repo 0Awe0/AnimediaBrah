@@ -12,6 +12,7 @@ import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
 import 'package:animediabrah/features/library/presentation/library_screen.dart';
+import 'package:animediabrah/features/library/presentation/update_providers.dart';
 
 void main() {
   late AppDatabase db;
@@ -82,7 +83,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [libraryRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          autoCheckOnLibraryOpenProvider.overrideWithValue(false),
+        ],
         child: MaterialApp(theme: AppTheme.dark(), home: const LibraryScreen()),
       ),
     );
@@ -111,6 +115,23 @@ void main() {
     expect(find.text('18+'), findsOneWidget);
     expect(find.text('Reading Chapter 1 · 50%'), findsOneWidget);
     expect(find.byIcon(AppIcons.heart), findsOneWidget);
+
+    await closeLibrary(tester);
+  });
+
+  testWidgets('shows new chapter badges after an update check', (tester) async {
+    final saved = await repository.libraryOnce();
+    final entry = saved.firstWhere((item) => item.title == 'Sakura Static');
+    await repository.recordUpdateCheck(
+      entry.id!,
+      checkedAt: DateTime(2026, 6, 1),
+      newChapterCount: 2,
+    );
+
+    await pumpLibrary(tester);
+
+    expect(find.byKey(const Key('library-updates-button')), findsOneWidget);
+    expect(find.text('2 new'), findsOneWidget);
 
     await closeLibrary(tester);
   });

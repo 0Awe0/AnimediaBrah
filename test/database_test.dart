@@ -43,7 +43,7 @@ void main() {
   test(
     'creates the library, chapter, history, bookmark, and download tables',
     () async {
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
 
       final rows = await db
           .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -78,6 +78,26 @@ void main() {
     entry = await db.entryById(id);
     expect(entry!.isFavorite, isTrue);
     expect(await db.libraryOnce(), hasLength(1));
+  });
+
+  test('records update checks and clears the new-chapter badge', () async {
+    final libraryId = await addEntry();
+
+    await db.recordUpdateCheck(
+      libraryId,
+      checkedAt: DateTime(2026, 2, 3, 4, 5),
+      newChapterCount: 2,
+    );
+
+    var entry = await db.entryById(libraryId);
+    expect(entry!.lastCheckedAt, DateTime(2026, 2, 3, 4, 5));
+    expect(entry.newChapterCount, 2);
+
+    await db.markUpdatesSeen(libraryId);
+
+    entry = await db.entryById(libraryId);
+    expect(entry!.lastCheckedAt, DateTime(2026, 2, 3, 4, 5));
+    expect(entry.newChapterCount, 0);
   });
 
   test('keeps chapter ids when the chapter list is refreshed', () async {

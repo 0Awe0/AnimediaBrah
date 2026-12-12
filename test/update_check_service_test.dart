@@ -1,0 +1,241 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/data/repositories/drift_library_repository.dart';
+import 'package:animediabrah/domain/entities/chapter.dart';
+import 'package:animediabrah/domain/entities/content_type.dart';
+import 'package:animediabrah/domain/entities/library_entry.dart';
+import 'package:animediabrah/domain/services/update_check_service.dart';
+import 'package:animediabrah_extractors/animediabrah_extractors.dart';
+
+class _PageExtractor implements ContentExtractor {
+  _PageExtractor(this.page);
+
+  final ExtractedPage page;
+
+  @override
+  String get id => 'update-test';
+
+  @override
+  String get displayName => 'Update test';
+
+  @override
+  String get description => 'Returns a canned page.';
+
+  @override
+  bool canHandle(Uri uri) => true;
+
+  @override
+  Future<ExtractedPage> extract(Uri uri) async => page;
+}
+
+class _FailingExtractor implements ContentExtractor {
+  const _FailingExtractor();
+
+  @override
+  String get id => 'failing-test';
+
+  @override
+  String get displayName => 'Failing test';
+
+  @override
+  String get description => 'Always fails.';
+
+  @override
+  bool canHandle(Uri uri) => true;
+
+  @override
+  Future<ExtractedPage> extract(Uri uri) async {
+    throw const ExtractorException('The page is having a nap.');
+  }
+}
+
+void main() {
+  late AppDatabase db;
+  late DriftLibraryRepository repository;
+  late DateTime now;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = DriftLibraryRepository(db);
+    now = DateTime(2026, 4, 5, 12);
+  });
+
+  tearDown(() => db.close());
+
+  Future<int> seedEntry({
+    String sourceUrl = 'https://example.com/manga/lantern',
+    String title = 'The Lantern Library',
+  }) async {
+    final id = await repository.saveEntry(
+      LibraryEntry(title: title, type: ContentType.manga, sourceUrl: sourceUrl),
+    );
+    await repository.replaceChapters(id, const [
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        url: 'https://example.com/chapter/1',
+      ),
+      ChapterDraft(
+        title: 'Chapter 2',
+        number: '2',
+        url: 'https://example.com/chapter/2',
+      ),
+    ]);
+    return id;
+  }
+
+  ExtractedPage pageWithChapters(List<String> numbers) {
+    return ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      title: 'The Lantern Library',
+      extractorId: 'update-test',
+      kindHint: ExtractedKind.manga,
+      chapters: [
+        for (final number in numbers)
+          ExtractedChapter(
+            title: 'Chapter $number',
+            number: number,
+            url: Uri.parse('https://example.com/chapter/$number'),
+          ),
+      ],
+    );
+  }
+
+  UpdateCheckService serviceFor(ContentExtractor extractor) {
+    return UpdateCheckService(
+      registry: ExtractorRegistry(fallback: extractor),
+      repository: repository,
+      now: () => now,
+    );
+  }
+
+  test('finds, stores, then clears newly discovered chapters', () async {
+    final id = await seedEntry();
+    final service = serviceFor(
+      _PageExtractor(pageWithChapters(['1', '2', '3'])),
+    );
+
+    final first = await service.checkAll();
+
+    expect(first.newChapterCount, 1);
+    expect(first.updates, hasLength(1));
+    expect(first.updates.single.entry.title, 'The Lantern Library');
+    expect(first.updates.single.newChapterTitles, ['Chapter 3']);
+    expect(first.failures, isEmpty);
+
+    final updated = await repository.findEntry(id);
+    expect(updated!.newChapterCount, 1);
+    expect(updated.lastCheckedAt, now);
+    expect((await repository.chaptersFor(id)), hasLength(3));
+
+    now = now.add(const Duration(hours: 6));
+    final second = await service.checkAll();
+
+    expect(second.newChapterCount, 0);
+    expect(second.updates, isEmpty);
+    // Unopened chapters stay badged until the user opens the title.
+    expect((await repository.findEntry(id))!.newChapterCount, 1);
+    expect((await repository.findEntry(id))!.lastCheckedAt, now);
+
+    await repository.markUpdatesSeen(id);
+    now = now.add(const Duration(hours: 6));
+    final third = await service.checkAll();
+
+    expect(third.newChapterCount, 0);
+    expect((await repository.findEntry(id))!.newChapterCount, 0);
+  });
+
+  test('unseen badges accumulate until the title is opened', () async {
+    final id = await seedEntry();
+
+    await serviceFor(_PageExtractor(pageWithChapters(['1', '2', '3'])))
+        .checkAll();
+    expect((await repository.findEntry(id))!.newChapterCount, 1);
+
+    final next = await serviceFor(
+      _PageExtractor(pageWithChapters(['1', '2', '3', '4'])),
+    ).checkAll();
+
+    expect(next.newChapterCount, 1);
+    expect((await repository.findEntry(id))!.newChapterCount, 2);
+
+    await repository.markUpdatesSeen(id);
+    expect((await repository.findEntry(id))!.newChapterCount, 0);
+  });
+
+  test('matches chapters by number when a source changes its URLs', () async {
+    final id = await seedEntry();
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      title: 'The Lantern Library',
+      extractorId: 'update-test',
+      chapters: [
+        ExtractedChapter(
+          title: 'Chapter 1',
+          number: '1',
+          url: Uri.parse('https://new.example/chapter/one'),
+        ),
+        ExtractedChapter(
+          title: 'Chapter 2',
+          number: '2',
+          url: Uri.parse('https://new.example/chapter/two'),
+        ),
+      ],
+    );
+
+    final result = await serviceFor(_PageExtractor(page)).checkAll();
+
+    expect(result.newChapterCount, 0);
+    expect((await repository.findEntry(id))!.newChapterCount, 0);
+  });
+
+  test(
+    'a broken source fails alone and keeps the saved chapter list',
+    () async {
+      final id = await seedEntry();
+      final result = await serviceFor(const _FailingExtractor()).checkAll();
+
+      expect(result.newChapterCount, 0);
+      expect(result.failures, hasLength(1));
+      expect(result.failures.single.entry.title, 'The Lantern Library');
+      expect(result.failures.single.message, contains('nap'));
+
+      final chapters = await repository.chaptersFor(id);
+      expect(chapters.map((chapter) => chapter.title), [
+        'Chapter 1',
+        'Chapter 2',
+      ]);
+    },
+  );
+
+  test(
+    'a page without readable chapters does not erase the library list',
+    () async {
+      final id = await seedEntry();
+      final emptyPage = ExtractedPage(
+        url: Uri.parse('https://example.com/manga/lantern'),
+        title: 'The Lantern Library',
+        extractorId: 'update-test',
+      );
+
+      final result = await serviceFor(_PageExtractor(emptyPage)).checkAll();
+
+      expect(result.failures, isEmpty);
+      expect(await repository.chaptersFor(id), hasLength(2));
+      expect((await repository.findEntry(id))!.lastCheckedAt, now);
+    },
+  );
+
+  test('entries without a web page are reported without a request', () async {
+    final id = await seedEntry(sourceUrl: 'not a web page');
+
+    final result = await serviceFor(_PageExtractor(pageWithChapters(['1'])))
+        .checkAll();
+
+    expect(result.failures, hasLength(1));
+    expect(result.failures.single.message, contains('no web page'));
+    expect((await repository.findEntry(id))!.lastCheckedAt, isNull);
+  });
+}

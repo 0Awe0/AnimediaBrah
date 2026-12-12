@@ -24,6 +24,16 @@ abstract interface class LibraryRepository {
 
   Future<void> setFavorite(int id, bool favorite);
 
+  /// Stores the latest update-check result for a title.
+  Future<void> recordUpdateCheck(
+    int libraryId, {
+    required DateTime checkedAt,
+    required int newChapterCount,
+  });
+
+  /// Clears the new-chapter badge once the user opens the title.
+  Future<void> markUpdatesSeen(int libraryId);
+
   Stream<List<Chapter>> watchChapters(int libraryId);
 
   /// Every chapter in the library, for overview counts and offline badges.
