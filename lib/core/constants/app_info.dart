@@ -4,7 +4,7 @@ abstract final class AppInfo {
   static const String tagline = 'Your cozy corner for stories';
 
   /// Kept in sync with `pubspec.yaml`.
-  static const String version = '0.1.0';
+  static const String version = '0.4.0';
 
   static const String legalNotice =
       'AnimediaBrah opens links you provide. It does not host or recommend '
