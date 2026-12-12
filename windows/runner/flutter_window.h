@@ -23,6 +23,13 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  bool AddTrayIcon(HWND window);
+  void RestoreFromTray(HWND window);
+  void ShowTrayMenu(HWND window);
+
+  HWND tray_window_ = nullptr;
+  UINT taskbar_created_ = 0;
+
   // The project to run.
   flutter::DartProject project_;
 

@@ -57,7 +57,7 @@ class LibraryCard extends StatelessWidget {
     );
 
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: _semanticLabel,
       child: Material(
         color: Colors.transparent,

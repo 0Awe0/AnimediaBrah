@@ -12,6 +12,7 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../collections/presentation/widgets/collection_picker_sheet.dart';
 import '../../downloads/presentation/download_providers.dart';
+import '../../shell/presentation/app_shell.dart';
 import '../domain/library_filter.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
@@ -208,7 +209,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     return LibraryCard(
                       key: Key('library-card-${item.id}'),
                       item: item,
-                      onTap: () => _openItem(item),
+                      onTap:
+                          MediaQuery.sizeOf(context).width >=
+                              AppShell.sidebarBreakpoint
+                          ? () => context.push('/title/${item.id}')
+                          : () => _openItem(item),
                       onMenu: () => _openItemMenu(item),
                     );
                   },
@@ -298,6 +303,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     switch (action) {
       case _LibraryAction.open:
         _openItem(item);
+      case _LibraryAction.details:
+        context.push('/title/${item.id}');
       case _LibraryAction.favorite:
         await _toggleFavorite(item);
       case _LibraryAction.adult:
@@ -426,6 +433,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
 enum _LibraryAction {
   open,
+  details,
   favorite,
   adult,
   collections,
@@ -485,6 +493,11 @@ class _LibraryActionSheet extends StatelessWidget {
                   : '$verb from the start',
             ),
             onTap: () => Navigator.of(context).pop(_LibraryAction.open),
+          ),
+          ListTile(
+            leading: Icon(AppIcons.list, color: colors.textSecondary),
+            title: const Text('Title details'),
+            onTap: () => Navigator.of(context).pop(_LibraryAction.details),
           ),
           ListTile(
             leading: Icon(

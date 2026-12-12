@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
+import 'package:animediabrah/features/search/presentation/search_screen.dart';
 import 'package:animediabrah/features/shell/presentation/widgets/app_sidebar.dart';
 import 'package:animediabrah/features/shell/presentation/widgets/pill_bottom_nav.dart';
 
@@ -96,4 +98,36 @@ void main() {
 
     await closeShell(tester);
   });
+
+  testWidgets(
+    'Windows shortcuts open search and navigation adapts after resizing',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await bootIntoShell(tester);
+      expect(find.byType(AppSidebar), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchScreen), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchScreen), findsNothing);
+
+      tester.view.physicalSize = const Size(400, 820);
+      await tester.pumpAndSettle();
+      expect(find.byType(PillBottomNav), findsOneWidget);
+      await closeShell(tester);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
 }

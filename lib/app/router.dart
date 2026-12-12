@@ -10,6 +10,7 @@ import '../features/collections/presentation/collections_screen.dart';
 import '../features/downloads/presentation/downloads_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/library/presentation/library_detail_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/profile/presentation/about_screen.dart';
 import '../features/profile/presentation/library_files_screen.dart';
@@ -27,6 +28,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
     routes: [
+      GoRoute(
+        path: '/title/:libraryId',
+        pageBuilder: (context, state) => _fadePage(
+          context,
+          state,
+          LibraryDetailScreen(
+            libraryId:
+                int.tryParse(state.pathParameters['libraryId'] ?? '') ?? -1,
+          ),
+        ),
+      ),
       GoRoute(
         path: '/settings',
         pageBuilder: (context, state) =>

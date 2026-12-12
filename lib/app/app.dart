@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_controller.dart';
+import '../features/shell/presentation/widgets/windows_shortcuts.dart';
 import 'router.dart';
 import 'shared_link_listener.dart';
 
@@ -14,6 +16,7 @@ class AnimediaBrahApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(themePreferencesProvider);
+    final router = ref.watch(routerProvider);
     final accessibility = View.of(context)
         .platformDispatcher
         .accessibilityFeatures;
@@ -34,14 +37,21 @@ class AnimediaBrahApp extends ConsumerWidget {
       themeMode: themeModeFor(preferences.mode),
       themeAnimationDuration: reduceMotion ? Duration.zero : AppMotion.standard,
       themeAnimationCurve: AppMotion.softCurve,
-      routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations:
-              reduceMotion || MediaQuery.disableAnimationsOf(context),
-        ),
-        child: SharedLinkListener(child: child ?? const SizedBox.shrink()),
-      ),
+      routerConfig: router,
+      builder: (context, child) {
+        final body = SharedLinkListener(
+          child: child ?? const SizedBox.shrink(),
+        );
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations:
+                reduceMotion || MediaQuery.disableAnimationsOf(context),
+          ),
+          child: defaultTargetPlatform == TargetPlatform.windows
+              ? WindowsShortcuts(router: router, child: body)
+              : body,
+        );
+      },
     );
   }
 }

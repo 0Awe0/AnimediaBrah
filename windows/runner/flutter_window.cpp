@@ -1,8 +1,27 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <shellapi.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
+
+namespace {
+
+constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT kTrayId = 1;
+constexpr UINT_PTR kOpenCommand = 1;
+constexpr UINT_PTR kQuitCommand = 2;
+
+NOTIFYICONDATAW TrayIconData(HWND window) {
+  NOTIFYICONDATAW data{};
+  data.cbSize = sizeof(data);
+  data.hWnd = window;
+  data.uID = kTrayId;
+  return data;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -36,10 +55,17 @@ bool FlutterWindow::OnCreate() {
   // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
 
+  taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
+  AddTrayIcon(GetHandle());
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
+  if (tray_window_) {
+    auto data = TrayIconData(tray_window_);
+    Shell_NotifyIconW(NIM_DELETE, &data);
+    tray_window_ = nullptr;
+  }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -47,10 +73,85 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+bool FlutterWindow::AddTrayIcon(HWND window) {
+  auto data = TrayIconData(window);
+  data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+  data.uCallbackMessage = kTrayMessage;
+  data.hIcon = LoadIconW(GetModuleHandleW(nullptr),
+                        MAKEINTRESOURCEW(IDI_APP_ICON));
+  wcscpy_s(data.szTip, L"AnimediaBrah");
+  if (data.hIcon && Shell_NotifyIconW(NIM_ADD, &data)) {
+    tray_window_ = window;
+    return true;
+  }
+  return false;
+}
+
+void FlutterWindow::RestoreFromTray(HWND window) {
+  ShowWindow(window, SW_RESTORE);
+  SetForegroundWindow(window);
+}
+
+void FlutterWindow::ShowTrayMenu(HWND window) {
+  HMENU menu = CreatePopupMenu();
+  if (!menu) {
+    return;
+  }
+  AppendMenuW(menu, MF_STRING, kOpenCommand, L"Open AnimediaBrah");
+  AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(menu, MF_STRING, kQuitCommand, L"Quit");
+  SetMenuDefaultItem(menu, static_cast<UINT>(kOpenCommand), FALSE);
+  POINT cursor{};
+  GetCursorPos(&cursor);
+  SetForegroundWindow(window);
+  const UINT command = static_cast<UINT>(
+      TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+                     cursor.x, cursor.y, 0, window, nullptr));
+  DestroyMenu(menu);
+  PostMessageW(window, WM_NULL, 0, 0);
+  if (command == kOpenCommand) {
+    RestoreFromTray(window);
+  } else if (command == kQuitCommand) {
+    DestroyWindow(window);
+  }
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (taskbar_created_ != 0 && message == taskbar_created_) {
+    tray_window_ = nullptr;
+    if (!AddTrayIcon(hwnd) && !IsWindowVisible(hwnd)) {
+      RestoreFromTray(hwnd);
+    }
+    return 0;
+  }
+
+  switch (message) {
+    case WM_CLOSE:
+      if (tray_window_) {
+        ShowWindow(hwnd, SW_HIDE);
+        return 0;
+      }
+      break;
+    case kTrayMessage:
+      if (lparam == WM_LBUTTONUP) {
+        RestoreFromTray(hwnd);
+      } else if (lparam == WM_RBUTTONUP || lparam == WM_CONTEXTMENU) {
+        ShowTrayMenu(hwnd);
+      }
+      return 0;
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      const auto window_dpi = GetDpiForWindow(hwnd);
+      const auto dpi = window_dpi == 0 ? 96 : static_cast<int>(window_dpi);
+      limits->ptMinTrackSize.x = MulDiv(360, dpi, 96);
+      limits->ptMinTrackSize.y = MulDiv(500, dpi, 96);
+      return 0;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -63,7 +164,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
+      if (flutter_controller_) {
+        flutter_controller_->engine()->ReloadSystemFonts();
+      }
       break;
   }
 

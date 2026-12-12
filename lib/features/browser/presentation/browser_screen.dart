@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -193,6 +195,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final colors = context.colors;
     final supported = ref.watch(webViewAvailableProvider);
     final initialUrl = widget.initialUrl;
+    final environment = supported && Platform.isWindows
+        ? ref.watch(windowsWebViewEnvironmentProvider)
+        : null;
 
     if (initialUrl == null) {
       return _InvalidLink(onClose: _close);
@@ -214,7 +219,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               _buildTopBar(),
               SizedBox(
                 height: 2,
-                child: _loading || _loadFailed
+                child:
+                    (_loading && environment?.hasError != true) || _loadFailed
                     ? LinearProgressIndicator(
                         value: _loadFailed
                             ? 1
@@ -228,12 +234,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     : null,
               ),
               Expanded(
-                child: supported
-                    ? _buildWebView(initialUrl)
-                    : _UnsupportedWebView(
-                        url: _urlController.text,
-                        onAdd: _addToLibrary,
-                      ),
+                child: switch (environment) {
+                  AsyncValue(isLoading: true) => const Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Opening browser',
+                    ),
+                  ),
+                  AsyncValue(hasError: true) => _UnsupportedWebView(
+                    url: _urlController.text,
+                    onAdd: _addToLibrary,
+                  ),
+                  _ when supported => _buildWebView(
+                    initialUrl,
+                    environment?.asData?.value,
+                  ),
+                  _ => _UnsupportedWebView(
+                    url: _urlController.text,
+                    onAdd: _addToLibrary,
+                  ),
+                },
               ),
             ],
           ),
@@ -379,10 +398,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     );
   }
 
-  Widget _buildWebView(Uri initialUrl) {
+  Widget _buildWebView(Uri initialUrl, WebViewEnvironment? environment) {
     return Stack(
       children: [
         InAppWebView(
+          webViewEnvironment: environment,
           initialUrlRequest: URLRequest(url: WebUri(initialUrl.toString())),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
