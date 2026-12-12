@@ -61,7 +61,12 @@ class StatsScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 children: [
-                  const AppLogo(size: 64),
+                  AppLogo(
+                    size: 64,
+                    pose: streak.current > 0
+                        ? MascotPose.celebrating
+                        : MascotPose.sleepy,
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     '${streak.current}-day streak',

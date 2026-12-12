@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/content_artwork.dart';
+import '../../../../core/widgets/app_logo.dart';
 import '../../../../domain/entities/download_task.dart';
 import '../../domain/download_storage_summary.dart';
 
@@ -107,12 +108,28 @@ class DownloadRow extends StatelessWidget {
       child: Stack(
         children: [
           Center(
-            child: Icon(
-              contentIcon(task.type),
-              size: 24,
-              color: Colors.white.withValues(alpha: 0.7),
-            ),
+            child: task.status == DownloadStatus.completed
+                ? const AppLogo(size: 38, pose: MascotPose.celebrating)
+                : Icon(
+                    contentIcon(task.type),
+                    size: 24,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
           ),
+          if (task.status == DownloadStatus.completed && !context.reduceMotion)
+            Positioned(
+              top: 2,
+              right: 4,
+              child: TweenAnimationBuilder<double>(
+                duration: AppMotion.gentle,
+                tween: Tween(begin: 0, end: 1),
+                builder: (context, value, child) => Opacity(
+                  opacity: 1 - value,
+                  child: Transform.scale(scale: 0.5 + value, child: child),
+                ),
+                child: Icon(AppIcons.sparkle, size: 15, color: colors.success),
+              ),
+            ),
           if (task.status == DownloadStatus.completed)
             Positioned(
               right: 4,
@@ -140,7 +157,7 @@ class DownloadRow extends StatelessWidget {
         const SizedBox(width: 4),
         Expanded(
           child: Text(
-            'Saved offline · ${formatByteSize(task.bytesDownloaded)}',
+            'Saved for offline · ${formatByteSize(task.bytesDownloaded)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.textTheme.labelSmall?.copyWith(

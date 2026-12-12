@@ -6,9 +6,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:animediabrah/app/app.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
+import 'package:animediabrah/features/home/presentation/home_preview.dart';
 
 Future<void> bootToHome(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        homeFeedProvider.overrideWithValue(const AsyncData(HomeFeed.preview)),
+      ],
+      child: const AnimediaBrahApp(),
+    ),
+  );
   await tester.pump(AppMotion.splash);
   await tester.pumpAndSettle();
 }

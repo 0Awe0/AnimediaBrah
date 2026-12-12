@@ -8,6 +8,7 @@ import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/platform/shared_link_service.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
+import 'package:animediabrah/features/home/presentation/home_preview.dart';
 
 class _FakeSharedLinks extends SharedLinkService {
   _FakeSharedLinks({this.initial, Stream<Uri>? links})
@@ -37,7 +38,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedLinkServiceProvider.overrideWithValue(service)],
+        overrides: [
+          sharedLinkServiceProvider.overrideWithValue(service),
+          homeFeedProvider.overrideWithValue(const AsyncData(HomeFeed.preview)),
+        ],
         child: const AnimediaBrahApp(),
       ),
     );
@@ -55,7 +59,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedLinkServiceProvider.overrideWithValue(service)],
+        overrides: [
+          sharedLinkServiceProvider.overrideWithValue(service),
+          homeFeedProvider.overrideWithValue(const AsyncData(HomeFeed.preview)),
+        ],
         child: const AnimediaBrahApp(),
       ),
     );

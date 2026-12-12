@@ -150,7 +150,7 @@ class _EmptyCollections extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 76),
+            const AppLogo(size: 76, pose: MascotPose.sleepy),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'No collections yet',

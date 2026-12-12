@@ -154,7 +154,9 @@ class _ContinueChip extends StatelessWidget {
             Icon(AppIcons.playCircle, size: 14, color: colors.accentText),
             const SizedBox(width: 5),
             Text(
-              'Continue watching',
+              type == HomeContentType.anime
+                  ? 'Continue watching'
+                  : 'Continue reading',
               style: context.textTheme.labelSmall?.copyWith(
                 color: colors.textPrimary,
                 fontWeight: FontWeight.w700,

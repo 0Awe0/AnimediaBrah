@@ -166,7 +166,7 @@ void main() {
     expect(find.text('Downloading 42%'), findsOneWidget);
     expect(find.text('Paused 20%'), findsOneWidget);
     expect(find.text('The page is having a nap.'), findsOneWidget);
-    expect(find.text('Saved offline · 1.0 MB'), findsOneWidget);
+    expect(find.text('Saved for offline · 1.0 MB'), findsOneWidget);
     expect(find.byKey(const Key('downloads-storage-total')), findsOneWidget);
   });
 

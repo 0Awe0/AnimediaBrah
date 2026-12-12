@@ -401,7 +401,7 @@ class _NoResults extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 68),
+            const AppLogo(size: 68, pose: MascotPose.sleepy),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Nothing matched "$query"',

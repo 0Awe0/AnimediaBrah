@@ -47,7 +47,7 @@ class ReaderErrorScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppLogo(size: 72),
+                  const AppLogo(size: 72, pose: MascotPose.sad),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     title,

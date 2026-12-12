@@ -68,7 +68,7 @@ class _ReaderLoading extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 64),
+            const AppLogo(size: 64, pose: MascotPose.loading),
             const SizedBox(height: AppSpacing.lg),
             SizedBox(
               width: 28,

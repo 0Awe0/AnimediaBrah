@@ -38,7 +38,14 @@ class DownloadsScreen extends ConsumerWidget {
       ),
       body: switch (tasks) {
         AsyncValue(hasValue: false, isLoading: true) => const Center(
-          child: CircularProgressIndicator(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppLogo(size: 64, pose: MascotPose.loading),
+              SizedBox(height: AppSpacing.sm),
+              Text('Loading downloads…'),
+            ],
+          ),
         ),
         AsyncValue(hasValue: false, hasError: true) => _ErrorState(
           onRetry: () => ref.invalidate(downloadsProvider),
@@ -230,7 +237,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 76),
+            const AppLogo(size: 76, pose: MascotPose.sleepy),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Nothing downloaded yet',
@@ -274,7 +281,7 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(AppIcons.warningCircle, size: 44, color: colors.error),
+            const AppLogo(size: 64, pose: MascotPose.sad),
             const SizedBox(height: AppSpacing.md),
             Text(
               "Your downloads couldn't be opened",

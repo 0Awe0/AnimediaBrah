@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/content_artwork.dart';
+import '../../../domain/entities/chapter.dart';
+import '../../library/domain/library_item.dart';
+import '../../library/presentation/library_providers.dart';
 
 /// Content kinds the home feed can show. Real domain entities arrive in
 /// phase 2; this preview keeps the phase 1 layout honest and testable.
@@ -25,6 +29,7 @@ class HomeItem {
     this.progress,
     this.badge,
     this.downloaded = false,
+    this.chapterId,
   });
 
   final String title;
@@ -34,6 +39,7 @@ class HomeItem {
   final double? progress;
   final String? badge;
   final bool downloaded;
+  final int? chapterId;
 }
 
 class FeaturedItem {
@@ -43,6 +49,7 @@ class FeaturedItem {
     required this.meta,
     required this.type,
     required this.colors,
+    this.chapterId,
   });
 
   final String title;
@@ -50,23 +57,23 @@ class FeaturedItem {
   final String meta;
   final HomeContentType type;
   final List<Color> colors;
+  final int? chapterId;
 }
 
 class HomeFeed {
   const HomeFeed({
-    required this.featured,
-    required this.continueItems,
-    required this.newChapters,
-    required this.downloaded,
+    this.featured,
+    this.continueItems = const [],
+    this.newChapters = const [],
+    this.downloaded = const [],
   });
 
-  final FeaturedItem featured;
+  final FeaturedItem? featured;
   final List<HomeItem> continueItems;
   final List<HomeItem> newChapters;
   final List<HomeItem> downloaded;
 
-  /// Fictional sample entries so the phase 1 layout has something to hold.
-  /// Replaced by the local library in phase 2/4.
+  /// Fictional sample entries for the home layout tests.
   static const HomeFeed preview = HomeFeed(
     featured: FeaturedItem(
       title: 'The Lantern Library',
@@ -154,5 +161,58 @@ class HomeFeed {
   );
 }
 
-/// Swapped for a database-backed feed once the library exists.
-final homeFeedProvider = Provider<HomeFeed>((ref) => HomeFeed.preview);
+final homeFeedProvider = Provider<AsyncValue<HomeFeed>>((ref) {
+  return ref.watch(libraryOverviewProvider).whenData((library) {
+    HomeItem poster(
+      LibraryItem item,
+      Chapter chapter, {
+      double? progress,
+      String? badge,
+    }) => HomeItem(
+      title: item.entry.title,
+      type: HomeContentType.values.byName(item.entry.type.name),
+      chapter: chapter.title,
+      chapterId: chapter.id,
+      colors: contentPalette(item.entry.type, item.entry.title),
+      progress: progress,
+      badge: badge,
+      downloaded: chapter.isDownloaded,
+    );
+
+    final sorted = [...library]
+      ..sort((a, b) => b.activityAt.compareTo(a.activityAt));
+    final recent = [
+      for (final item in sorted)
+        if (item.resumeChapter case final chapter? when item.isStarted)
+          poster(
+            item,
+            chapter,
+            progress: item.isCompleted ? null : item.progress,
+          ),
+    ];
+    final latest = recent.firstOrNull;
+    return HomeFeed(
+      featured: latest == null
+          ? null
+          : FeaturedItem(
+              title: latest.title,
+              episodeLabel: latest.chapter,
+              chapterId: latest.chapterId,
+              meta: latest.type.label,
+              type: latest.type,
+              colors: latest.colors,
+            ),
+      continueItems: recent.take(12).toList(),
+      newChapters: [
+        for (final item in sorted)
+          if (item.chapters.lastOrNull case final chapter? when item.hasUpdates)
+            poster(item, chapter, badge: 'New'),
+      ].take(12).toList(),
+      downloaded: [
+        for (final item in sorted)
+          for (final chapter in item.chapters)
+            if (chapter.isDownloaded) poster(item, chapter),
+      ].take(12).toList(),
+    );
+  });
+});

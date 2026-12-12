@@ -712,7 +712,7 @@ class _EmptyLibrary extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 84),
+            const AppLogo(size: 84, pose: MascotPose.sleepy),
             const SizedBox(height: AppSpacing.lg),
             Text(
               title,
@@ -752,7 +752,7 @@ class _LibraryLoading extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const AppLogo(size: 64),
+          const AppLogo(size: 64, pose: MascotPose.loading),
           const SizedBox(height: AppSpacing.lg),
           CircularProgressIndicator(color: context.colors.primary),
         ],
@@ -776,7 +776,7 @@ class _LibraryError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 76),
+            const AppLogo(size: 76, pose: MascotPose.sad),
             const SizedBox(height: AppSpacing.lg),
             Text(
               "Your library couldn't be opened",

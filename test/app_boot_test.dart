@@ -7,10 +7,18 @@ import 'package:animediabrah/app/app.dart';
 import 'package:animediabrah/core/constants/app_info.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/core/widgets/app_logo.dart';
+import 'package:animediabrah/features/home/presentation/home_preview.dart';
+
+const _emptyFeed = AsyncData(HomeFeed());
 
 void main() {
   testWidgets('app shows the splash then the landing canvas', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [homeFeedProvider.overrideWithValue(_emptyFeed)],
+        child: const AnimediaBrahApp(),
+      ),
+    );
 
     expect(find.text(AppInfo.tagline), findsOneWidget);
     expect(find.byType(AppLogo), findsOneWidget);
@@ -33,7 +41,12 @@ void main() {
       tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
     );
 
-    await tester.pumpWidget(const ProviderScope(child: AnimediaBrahApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [homeFeedProvider.overrideWithValue(_emptyFeed)],
+        child: const AnimediaBrahApp(),
+      ),
+    );
 
     await tester.pump();
     expect(find.byType(AppLogo), findsOneWidget);

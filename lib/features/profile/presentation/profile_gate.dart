@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../app/app.dart';
 import '../../../app/providers.dart';
@@ -10,6 +11,7 @@ import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
+import 'about_screen.dart';
 
 typedef ProfileActions = ({
   LocalProfile profile,
@@ -34,6 +36,7 @@ class _ProfileGateState extends State<ProfileGate> {
   LocalProfile? _active;
   Directory? _activeDirectory;
   bool _busy = true;
+  File? _pendingNotice;
   String? _error;
 
   @override
@@ -46,12 +49,14 @@ class _ProfileGateState extends State<ProfileGate> {
     try {
       final store = ProfileStore(await appDataDirectory());
       final profiles = await store.load();
+      final notice = File(p.join(store.root.path, 'legal-notice-v1'));
+      final accepted = await notice.exists();
       if (!mounted) return;
       setState(() {
         _store = store;
         _profiles = profiles;
-        final only = profiles.singleOrNull;
-        _active = only != null && !only.protected ? only : null;
+        _pendingNotice = accepted ? null : notice;
+        if (accepted) _openSingleProfile();
         _error = null;
         _busy = false;
       });
@@ -61,6 +66,33 @@ class _ProfileGateState extends State<ProfileGate> {
         _busy = false;
         _error = 'Could not open local profiles.';
       });
+    }
+  }
+
+  void _openSingleProfile() {
+    final only = _profiles.singleOrNull;
+    if (only != null && !only.protected) _activate(only);
+  }
+
+  Future<void> _acceptNotice(BuildContext context, File notice) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await notice.writeAsString('accepted', flush: true);
+      if (mounted) {
+        setState(() {
+          _pendingNotice = null;
+          _openSingleProfile();
+        });
+      }
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save your acknowledgement.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -157,44 +189,53 @@ class _ProfileGateState extends State<ProfileGate> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       home: Builder(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Choose a profile')),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                children: [
-                  const Center(child: AppLogo(size: 76)),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (_error case final error?) Text(error),
-                  if (_busy) const LinearProgressIndicator(),
-                  for (final profile in _profiles)
-                    ListTile(
-                      title: Text(profile.name),
-                      leading: Icon(
-                        profile.protected ? AppIcons.lock : AppIcons.userCircle,
-                      ),
-                      onTap: _busy ? null : () => _open(context, profile),
-                    ),
-                  if (_store != null)
-                    FilledButton.icon(
-                      onPressed: _busy ? null : () => _create(context),
-                      icon: const Icon(AppIcons.plus),
-                      label: const Text('New profile'),
-                    )
-                  else if (!_busy)
-                    FilledButton(
-                      onPressed: () {
-                        setState(() => _busy = true);
-                        _load();
-                      },
-                      child: const Text('Try again'),
-                    ),
-                ],
-              ),
-            ),
+        builder: (context) {
+          if (_pendingNotice case final notice?) {
+            return AboutScreen(onAccept: () => _acceptNotice(context, notice));
+          }
+          return _chooser(context);
+        },
+      ),
+    );
+  }
+
+  Widget _chooser(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Choose a profile')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              const Center(child: AppLogo(size: 76)),
+              const SizedBox(height: AppSpacing.lg),
+              if (_error case final error?) Text(error),
+              if (_busy) const LinearProgressIndicator(),
+              for (final profile in _profiles)
+                ListTile(
+                  title: Text(profile.name),
+                  leading: Icon(
+                    profile.protected ? AppIcons.lock : AppIcons.userCircle,
+                  ),
+                  onTap: _busy ? null : () => _open(context, profile),
+                ),
+              if (_store != null)
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _create(context),
+                  icon: const Icon(AppIcons.plus),
+                  label: const Text('New profile'),
+                )
+              else if (!_busy)
+                FilledButton(
+                  onPressed: () {
+                    setState(() => _busy = true);
+                    _load();
+                  },
+                  child: const Text('Try again'),
+                ),
+            ],
           ),
         ),
       ),
