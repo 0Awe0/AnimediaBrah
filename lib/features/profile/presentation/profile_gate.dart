@@ -10,6 +10,7 @@ import '../../../core/storage/app_paths.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_logo.dart';
 import 'about_screen.dart';
 
@@ -35,6 +36,8 @@ class _ProfileGateState extends State<ProfileGate> {
   List<LocalProfile> _profiles = [];
   LocalProfile? _active;
   Directory? _activeDirectory;
+  File? _appearanceFile;
+  ThemePreferences _appearance = const ThemePreferences();
   bool _busy = true;
   File? _pendingNotice;
   String? _error;
@@ -56,10 +59,10 @@ class _ProfileGateState extends State<ProfileGate> {
         _store = store;
         _profiles = profiles;
         _pendingNotice = accepted ? null : notice;
-        if (accepted) _openSingleProfile();
         _error = null;
-        _busy = false;
       });
+      if (accepted) await _openSingleProfile();
+      if (mounted) setState(() => _busy = false);
     } on Object {
       if (!mounted) return;
       setState(() {
@@ -69,9 +72,9 @@ class _ProfileGateState extends State<ProfileGate> {
     }
   }
 
-  void _openSingleProfile() {
+  Future<void> _openSingleProfile() async {
     final only = _profiles.singleOrNull;
-    if (only != null && !only.protected) _activate(only);
+    if (only != null && !only.protected) await _activate(only);
   }
 
   Future<void> _acceptNotice(BuildContext context, File notice) async {
@@ -80,10 +83,8 @@ class _ProfileGateState extends State<ProfileGate> {
     try {
       await notice.writeAsString('accepted', flush: true);
       if (mounted) {
-        setState(() {
-          _pendingNotice = null;
-          _openSingleProfile();
-        });
+        setState(() => _pendingNotice = null);
+        await _openSingleProfile();
       }
     } on Object {
       if (context.mounted) {
@@ -112,7 +113,7 @@ class _ProfileGateState extends State<ProfileGate> {
           return;
         }
       }
-      if (mounted) setState(() => _activate(profile));
+      if (mounted) await _activate(profile);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -137,9 +138,9 @@ class _ProfileGateState extends State<ProfileGate> {
       if (!mounted) return;
       setState(() {
         _profiles = updated;
-        _activate(profile);
         _error = null;
       });
+      await _activate(profile);
     } on Object {
       if (mounted) setState(() => _error = 'Could not create the profile.');
     } finally {
@@ -162,9 +163,17 @@ class _ProfileGateState extends State<ProfileGate> {
     }
   }
 
-  void _activate(LocalProfile profile) {
-    _active = profile;
-    _activeDirectory = profile.isMain ? null : profile.directory(_store!.root);
+  Future<void> _activate(LocalProfile profile) async {
+    final directory = profile.directory(_store!.root);
+    final appearanceFile = File(p.join(directory.path, 'appearance.json'));
+    final appearance = await ThemePreferences.load(appearanceFile);
+    if (!mounted) return;
+    setState(() {
+      _active = profile;
+      _activeDirectory = profile.isMain ? null : directory;
+      _appearanceFile = appearanceFile;
+      _appearance = appearance;
+    });
   }
 
   @override
@@ -175,6 +184,8 @@ class _ProfileGateState extends State<ProfileGate> {
         key: ValueKey(active.id),
         overrides: [
           profileDirectoryProvider.overrideWithValue(_activeDirectory),
+          initialThemePreferencesProvider.overrideWithValue(_appearance),
+          themePreferencesFileProvider.overrideWithValue(_appearanceFile),
           profileActionsProvider.overrideWithValue((
             profile: active,
             switchProfile: () => setState(() => _active = null),

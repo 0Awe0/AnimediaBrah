@@ -124,13 +124,19 @@ class LibraryCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(child: _typeBadge(context)),
-                if (item.entry.isAdult) ...[
-                  const SizedBox(width: AppSpacing.xxs),
-                  _adultBadge(context),
-                ],
-                const Spacer(),
-                _menuButton(context),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _typeBadge(context),
+                      if (item.entry.isAdult) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        _adultBadge(context),
+                      ],
+                    ],
+                  ),
+                ),
+                if (onMenu != null) _menuButton(context),
               ],
             ),
           ),
@@ -278,12 +284,11 @@ class LibraryCard extends StatelessWidget {
       color: Colors.black.withValues(alpha: 0.42),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onMenu,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Icon(AppIcons.dotsThree, size: 16, color: colors.textPrimary),
-        ),
+      child: IconButton(
+        tooltip: 'Options for ${item.entry.title}',
+        onPressed: onMenu,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        icon: Icon(AppIcons.dotsThree, size: 16, color: colors.textPrimary),
       ),
     );
   }

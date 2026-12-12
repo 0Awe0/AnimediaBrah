@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/download_wiring.dart';
 import '../../../app/providers.dart';
 import '../../../core/background/download_background_tasks.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../data/downloads/json_download_preferences_store.dart';
 import '../../../domain/entities/download_preferences.dart';
 import '../../../domain/entities/download_task.dart';
@@ -12,6 +13,7 @@ import '../../../domain/services/download_manager.dart';
 import '../../../domain/services/download_preferences_store.dart';
 import '../../../domain/services/download_scheduler.dart';
 import '../domain/download_storage_summary.dart';
+import '../../library/presentation/library_providers.dart';
 
 /// Download options, persisted beside the database.
 final downloadPreferencesStoreProvider = Provider<DownloadPreferencesStore>((
@@ -39,8 +41,20 @@ final downloadManagerProvider = Provider<DownloadManager>((ref) {
 });
 
 /// Every queued, active, and finished download, oldest first.
-final downloadsProvider = StreamProvider<List<DownloadTask>>((ref) {
-  return ref.watch(downloadManagerProvider).watchDownloads();
+final downloadsProvider = StreamProvider<List<DownloadTask>>((ref) async* {
+  final manager = ref.watch(downloadManagerProvider);
+  if (ref.watch(showAdultContentProvider)) {
+    yield* manager.watchDownloads();
+    return;
+  }
+  final entries = await ref.watch(libraryEntriesProvider.future);
+  final hidden = {
+    for (final entry in entries)
+      if (entry.isAdult) entry.id,
+  };
+  yield* manager.watchDownloads().map(
+    (tasks) => tasks.where((task) => !hidden.contains(task.libraryId)).toList(),
+  );
 });
 
 /// Storage totals for the meter and the storage manager.

@@ -49,9 +49,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         title: const Text('Profile'),
         actions: [
           IconButton(
-            tooltip: 'About',
-            onPressed: () => context.push('/about'),
-            icon: const Icon(AppIcons.info),
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(AppIcons.gear),
           ),
           IconButton(
             tooltip: 'Stats and streaks',

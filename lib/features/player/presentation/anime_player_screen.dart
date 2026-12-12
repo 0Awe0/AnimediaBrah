@@ -1188,6 +1188,8 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                                 ),
                               ),
                               child: Slider(
+                                semanticFormatterCallback: (value) =>
+                                    'Playback position ${formatPlaybackTime(Duration(milliseconds: value.round()))}',
                                 value: displayPosition.inMilliseconds
                                     .toDouble()
                                     .clamp(0, sliderMax),
@@ -1212,7 +1214,10 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                         children: [
                           TextButton(
                             onPressed: () => _seekBy(-10),
-                            child: const Text('−10s'),
+                            child: const Text(
+                              '−10s',
+                              semanticsLabel: 'Back ten seconds',
+                            ),
                           ),
                           IconButton(
                             tooltip: 'Previous episode',
@@ -1234,7 +1239,10 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                           ),
                           TextButton(
                             onPressed: () => _seekBy(10),
-                            child: const Text('+10s'),
+                            child: const Text(
+                              '+10s',
+                              semanticsLabel: 'Forward ten seconds',
+                            ),
                           ),
                         ],
                       ),

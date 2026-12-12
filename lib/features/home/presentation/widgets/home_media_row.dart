@@ -34,8 +34,12 @@ class HomeMediaRow extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: sidePadding),
           child: Row(
             children: [
-              Text(title, style: context.textTheme.titleLarge),
-              const Spacer(),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: context.textTheme.titleLarge),
+                ),
+              ),
               if (trailingLabel != null)
                 Text(
                   trailingLabel!,

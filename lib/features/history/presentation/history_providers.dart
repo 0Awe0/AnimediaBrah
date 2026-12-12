@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/theme_controller.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/library_entry.dart';
 import '../../library/presentation/library_providers.dart';
@@ -7,6 +8,7 @@ import '../domain/history_item.dart';
 
 /// Every history row, newest first, joined with titles and chapters.
 final historyItemsProvider = Provider<AsyncValue<List<HistoryItem>>>((ref) {
+  final showAdult = ref.watch(showAdultContentProvider);
   final entries = ref.watch(libraryEntriesProvider);
   final chapters = ref.watch(libraryChaptersProvider);
   final history = ref.watch(libraryHistoryProvider);
@@ -29,7 +31,7 @@ final historyItemsProvider = Provider<AsyncValue<List<HistoryItem>>>((ref) {
 
   final entriesById = <int, LibraryEntry>{
     for (final entry in entryList)
-      if (entry.id != null) entry.id!: entry,
+      if (entry.id != null && (showAdult || !entry.isAdult)) entry.id!: entry,
   };
   final chaptersById = <int, Chapter>{
     for (final chapter in chapterList)

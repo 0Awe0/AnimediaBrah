@@ -14,6 +14,7 @@ import '../features/library/presentation/library_screen.dart';
 import '../features/profile/presentation/about_screen.dart';
 import '../features/profile/presentation/library_files_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/profile/presentation/settings_screen.dart';
 import '../features/profile/presentation/stats_screen.dart';
 import '../features/search/presentation/search_screen.dart';
 import '../features/reader/presentation/manga_reader_screen.dart';
@@ -26,6 +27,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
     routes: [
+      GoRoute(
+        path: '/settings',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const SettingsScreen()),
+      ),
       GoRoute(
         path: '/about',
         pageBuilder: (context, state) =>

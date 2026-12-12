@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/history_entry.dart';
 import '../../../domain/entities/library_entry.dart';
@@ -26,6 +27,7 @@ final libraryHistoryProvider = StreamProvider<List<HistoryEntry>>((ref) {
 /// Every source is a stream, so finishing a chapter or a download updates the
 /// matching card without a manual refresh.
 final libraryOverviewProvider = Provider<AsyncValue<List<LibraryItem>>>((ref) {
+  final showAdult = ref.watch(showAdultContentProvider);
   final entries = ref.watch(libraryEntriesProvider);
   final chapters = ref.watch(libraryChaptersProvider);
   final history = ref.watch(libraryHistoryProvider);
@@ -58,7 +60,7 @@ final libraryOverviewProvider = Provider<AsyncValue<List<LibraryItem>>>((ref) {
 
   return AsyncValue.data([
     for (final entry in entryList)
-      if (entry.id != null)
+      if (entry.id != null && (showAdult || !entry.isAdult))
         LibraryItem(
           entry: entry,
           chapters: chaptersByLibrary[entry.id] ?? const [],

@@ -7,6 +7,7 @@ import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/core/theme/app_icons.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
+import 'package:animediabrah/core/theme/theme_controller.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
@@ -73,7 +74,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pumpLibrary(WidgetTester tester) async {
+  Future<void> pumpLibrary(WidgetTester tester, {bool showAdult = true}) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -86,6 +87,7 @@ void main() {
         overrides: [
           libraryRepositoryProvider.overrideWithValue(repository),
           autoCheckOnLibraryOpenProvider.overrideWithValue(false),
+          if (showAdult) showAdultContentProvider.overrideWithValue(true),
         ],
         child: MaterialApp(theme: AppTheme.dark(), home: const LibraryScreen()),
       ),
@@ -99,6 +101,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
   }
+
+  testWidgets('adult titles are hidden unless the profile opts in', (
+    tester,
+  ) async {
+    await pumpLibrary(tester, showAdult: false);
+    expect(find.text('2 titles'), findsOneWidget);
+    expect(find.text('Night Signal'), findsNothing);
+    await closeLibrary(tester);
+  });
 
   testWidgets('shows titles with offline, adult, and progress badges', (
     tester,

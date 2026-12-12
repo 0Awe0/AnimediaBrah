@@ -13,11 +13,13 @@ class UpdateCheckService {
   UpdateCheckService({
     required this.registry,
     required this.repository,
+    this.includeAdult = false,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final ExtractorRegistry registry;
   final LibraryRepository repository;
+  final bool includeAdult;
   final DateTime Function() _now;
 
   Future<UpdateCheckResult> checkAll() async {
@@ -28,7 +30,7 @@ class UpdateCheckService {
 
     for (final entry in entries) {
       final id = entry.id;
-      if (id == null) {
+      if (id == null || (entry.isAdult && !includeAdult)) {
         continue;
       }
 

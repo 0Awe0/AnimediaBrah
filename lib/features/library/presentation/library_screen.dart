@@ -191,11 +191,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(side, 0, side, bottomInset),
                 sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 210,
                     mainAxisSpacing: AppSpacing.md,
                     crossAxisSpacing: AppSpacing.sm,
-                    childAspectRatio: 0.58,
+                    childAspectRatio:
+                        0.58 /
+                        (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+                          1,
+                          2,
+                        ),
                   ),
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
@@ -295,6 +300,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         _openItem(item);
       case _LibraryAction.favorite:
         await _toggleFavorite(item);
+      case _LibraryAction.adult:
+        try {
+          await ref
+              .read(libraryRepositoryProvider)
+              .setAdult(item.id, !item.entry.isAdult);
+          if (mounted) {
+            _showMessage(
+              item.entry.isAdult
+                  ? 'Adult label removed.'
+                  : 'Title marked as adult.',
+            );
+          }
+        } on Object {
+          if (mounted) _showMessage('Could not update the title.');
+        }
       case _LibraryAction.collections:
         await _openCollectionPicker(item);
       case _LibraryAction.track:
@@ -404,7 +424,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-enum _LibraryAction { open, favorite, collections, track, source, remove }
+enum _LibraryAction {
+  open,
+  favorite,
+  adult,
+  collections,
+  track,
+  source,
+  remove,
+}
 
 class _LibraryActionSheet extends StatelessWidget {
   const _LibraryActionSheet({required this.item});
@@ -477,6 +505,13 @@ class _LibraryActionSheet extends StatelessWidget {
             leading: Icon(AppIcons.star, color: colors.textSecondary),
             title: const Text('Track this title'),
             onTap: () => Navigator.of(context).pop(_LibraryAction.track),
+          ),
+          ListTile(
+            leading: Icon(AppIcons.lock, color: colors.textSecondary),
+            title: Text(
+              item.entry.isAdult ? 'Remove adult label' : 'Mark as adult',
+            ),
+            onTap: () => Navigator.of(context).pop(_LibraryAction.adult),
           ),
           ListTile(
             leading: Icon(AppIcons.link, color: colors.textSecondary),

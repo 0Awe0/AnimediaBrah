@@ -14,6 +14,14 @@ class AnimediaBrahApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(themePreferencesProvider);
+    final accessibility = View.of(context)
+        .platformDispatcher
+        .accessibilityFeatures;
+    final reduceMotion =
+        preferences.reduceMotion ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        accessibility.disableAnimations ||
+        accessibility.reduceMotion;
 
     return MaterialApp.router(
       title: AppInfo.name,
@@ -24,11 +32,16 @@ class AnimediaBrahApp extends ConsumerWidget {
         amoled: preferences.mode == AppThemeMode.amoled,
       ),
       themeMode: themeModeFor(preferences.mode),
-      themeAnimationDuration: AppMotion.standard,
+      themeAnimationDuration: reduceMotion ? Duration.zero : AppMotion.standard,
       themeAnimationCurve: AppMotion.softCurve,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) =>
-          SharedLinkListener(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations:
+              reduceMotion || MediaQuery.disableAnimationsOf(context),
+        ),
+        child: SharedLinkListener(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

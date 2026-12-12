@@ -24,6 +24,8 @@ abstract interface class LibraryRepository {
 
   Future<void> setFavorite(int id, bool favorite);
 
+  Future<void> setAdult(int id, bool adult);
+
   /// Stores the latest update-check result for a title.
   Future<void> recordUpdateCheck(
     int libraryId, {
@@ -60,6 +62,8 @@ abstract interface class LibraryRepository {
   Stream<List<ContinueEntry>> watchContinue();
 
   Future<HistoryEntry?> latestHistoryFor(int libraryId);
+
+  Future<HistoryEntry?> historyForChapter(int libraryId, int chapterId);
 
   Future<void> clearHistoryFor(int libraryId);
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../domain/entities/bookmark.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/history_entry.dart';
@@ -54,6 +55,7 @@ class ReaderSessionException implements Exception {
 final readerSessionProvider = FutureProvider.autoDispose
     .family<ReaderSession, int>((ref, chapterId) async {
       final repository = ref.watch(libraryRepositoryProvider);
+      final showAdult = ref.watch(showAdultContentProvider);
       final chapter = await repository.findChapter(chapterId);
       if (chapter == null) {
         throw const ReaderSessionException(
@@ -69,18 +71,23 @@ final readerSessionProvider = FutureProvider.autoDispose
           'keep reading.',
         );
       }
+      if (entry.isAdult && !showAdult) {
+        throw const ReaderSessionException(
+          'This title is hidden by your profile settings.',
+        );
+      }
 
       final chapters = await repository.chaptersFor(entry.id!);
-      final HistoryEntry? latest = await repository.latestHistoryFor(entry.id!);
-      final resume = latest != null && latest.chapterId == chapter.id
-          ? latest.progress
-          : null;
+      final HistoryEntry? history = await repository.historyForChapter(
+        entry.id!,
+        chapterId,
+      );
 
       return ReaderSession(
         entry: entry,
         chapter: chapter,
         chapters: chapters,
-        resumeProgress: resume,
+        resumeProgress: history?.progress,
       );
     });
 

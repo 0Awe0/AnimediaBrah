@@ -179,11 +179,13 @@ class _SearchResultsView extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 200,
               mainAxisSpacing: AppSpacing.md,
               crossAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 0.58,
+              childAspectRatio:
+                  0.58 /
+                  (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, 2),
             ),
             itemCount: results.titles.length,
             itemBuilder: (context, index) {

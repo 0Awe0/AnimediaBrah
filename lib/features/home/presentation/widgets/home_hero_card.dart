@@ -40,7 +40,10 @@ class HomeHeroCard extends StatelessWidget {
             ),
           ),
           SizedBox(
-            height: 208,
+            height:
+                208 +
+                (MediaQuery.textScalerOf(context).scale(20) - 20).clamp(0, 52) *
+                    5,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final coverWidth = constraints.maxWidth < 360 ? 82.0 : 104.0;
@@ -78,7 +81,11 @@ class HomeHeroCard extends StatelessWidget {
                                 ),
                               ),
                               icon: const Icon(AppIcons.play, size: 18),
-                              label: Text(item.episodeLabel),
+                              label: Text(
+                                item.episodeLabel,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                         ),

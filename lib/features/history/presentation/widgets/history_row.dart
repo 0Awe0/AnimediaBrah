@@ -95,6 +95,7 @@ class HistoryRow extends StatelessWidget {
                           child: ClipRRect(
                             borderRadius: AppRadii.pillRadius,
                             child: LinearProgressIndicator(
+                              semanticsLabel: 'Chapter progress',
                               minHeight: 4,
                               value: progress,
                               backgroundColor: colors.surfaceMuted,

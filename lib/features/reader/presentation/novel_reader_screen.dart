@@ -896,11 +896,18 @@ class _NovelScrollViewState extends State<_NovelScrollView> {
     final target =
         _scroll.position.pixels +
         direction * _scroll.position.viewportDimension * 0.8;
-    _scroll.animateTo(
-      target.clamp(0.0, _scroll.position.maxScrollExtent).toDouble(),
-      duration: context.reduceMotion ? Duration.zero : AppMotion.gentle,
-      curve: AppMotion.softCurve,
-    );
+    final offset = target
+        .clamp(0.0, _scroll.position.maxScrollExtent)
+        .toDouble();
+    if (context.reduceMotion) {
+      _scroll.jumpTo(offset);
+    } else {
+      _scroll.animateTo(
+        offset,
+        duration: AppMotion.gentle,
+        curve: AppMotion.softCurve,
+      );
+    }
   }
 
   @override

@@ -399,6 +399,19 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
+  Future<HistoryEntryRow?> historyForChapter(int libraryId, int chapterId) =>
+      (select(historyEntries)..where(
+            (row) =>
+                row.libraryId.equals(libraryId) &
+                row.chapterId.equals(chapterId),
+          ))
+          .getSingleOrNull();
+
+  Future<void> setAdult(int id, bool adult) =>
+      (update(libraryEntries)..where((row) => row.id.equals(id))).write(
+        LibraryEntriesCompanion(isAdult: Value(adult)),
+      );
+
   Future<void> recordProgress({
     required int libraryId,
     required int chapterId,

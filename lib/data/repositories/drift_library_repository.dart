@@ -195,6 +195,15 @@ class DriftLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<void> setAdult(int id, bool adult) => _db.setAdult(id, adult);
+
+  @override
+  Future<HistoryEntry?> historyForChapter(int libraryId, int chapterId) async {
+    final row = await _db.historyForChapter(libraryId, chapterId);
+    return row == null ? null : _toHistory(row);
+  }
+
+  @override
   Future<void> clearHistoryFor(int libraryId) => _db.clearHistoryFor(libraryId);
 
   @override

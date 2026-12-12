@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/services/local_notification_service.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../data/updates/json_update_preferences_store.dart';
 import '../../../domain/entities/update_check_result.dart';
 import '../../../domain/entities/update_preferences.dart';
@@ -30,6 +31,7 @@ final updateCheckServiceProvider = Provider<UpdateCheckService>((ref) {
   return UpdateCheckService(
     registry: ref.watch(extractorRegistryProvider),
     repository: ref.watch(libraryRepositoryProvider),
+    includeAdult: ref.watch(showAdultContentProvider),
   );
 });
 
