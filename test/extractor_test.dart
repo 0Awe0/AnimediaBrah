@@ -3,15 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 
 class _FakeClient implements ExtractorHttpClient {
-  _FakeClient(this.response);
+  _FakeClient(this.response, {this.followUps = const {}});
 
   final ExtractorResponse response;
-  int calls = 0;
+  final Map<Uri, ExtractorResponse> followUps;
+  final requests = <Uri>[];
+  int get calls => requests.length;
 
   @override
   Future<ExtractorResponse> get(Uri uri) async {
-    calls += 1;
-    return response;
+    requests.add(uri);
+    if (requests.length == 1) return response;
+    return followUps[uri] ??
+        (throw const ExtractorException('Page unavailable'));
   }
 }
 
@@ -78,6 +82,70 @@ final _html =
 
 void main() {
   group('GenericHtmlExtractor', () {
+    test(
+      'follows a series full list and keeps the original series metadata',
+      () async {
+        final series = Uri.parse('https://example.com/manga/lantern/');
+        final all = series.resolve('all-chapters/');
+        final client = _FakeClient(
+          ExtractorResponse(
+            uri: series,
+            body: '''
+<title>The Lantern Library</title>
+<a href="/reader/lantern-chapter-3/">Chapter 3</a>
+<a href="https://elsewhere.example/manga/lantern/all-chapters/">All chapters</a>
+<a href="/manga/other/all-chapters/">All chapters</a>
+<a href="all-chapters/"><span>Click Here to Load All Chapters</span></a>
+''',
+          ),
+          followUps: {
+            all: ExtractorResponse(
+              uri: all,
+              body: '''
+<title>All chapters</title>
+<a href="/reader/lantern-chapter-3/">3-eng</a>
+<a href="../../../../reader/lantern-chapter-2/">2-eng</a>
+<a href="/reader/lantern-chapter-1/">1-eng</a>
+<a href="all-chapters/">All chapters</a>
+''',
+            ),
+          },
+        );
+
+        final page = await GenericHtmlExtractor(client: client).extract(series);
+
+        expect(client.requests, [series, all]);
+        expect(page.url, series);
+        expect(page.title, 'The Lantern Library');
+        expect(page.chapters.map((chapter) => chapter.number), ['1', '2', '3']);
+        expect(
+          page.chapters[1].url,
+          series.resolve('/reader/lantern-chapter-2/'),
+        );
+      },
+    );
+
+    test(
+      'keeps the partial list when the full list cannot be fetched',
+      () async {
+        final series = Uri.parse('https://example.com/anime/lantern/');
+        final client = _FakeClient(
+          ExtractorResponse(
+            uri: series,
+            body: '''
+<a href="episode-1/">Episode 1</a>
+<a href="all-episodes/">Show all episodes</a>
+''',
+          ),
+        );
+
+        final page = await GenericHtmlExtractor(client: client).extract(series);
+
+        expect(client.requests, [series, series.resolve('all-episodes/')]);
+        expect(page.chapters.single.number, '1');
+      },
+    );
+
     test('reads metadata, images, video, and sorted chapters', () async {
       final client = _FakeClient(
         ExtractorResponse(

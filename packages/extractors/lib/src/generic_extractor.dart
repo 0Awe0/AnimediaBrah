@@ -26,6 +26,15 @@ class GenericHtmlExtractor implements ContentExtractor {
 
   static final RegExp _numericLabel = RegExp(r'^\d+(?:\.\d+)?$');
 
+  static final RegExp _allChaptersLabel = RegExp(
+    r'\ball\s+(?:the\s+)?(?:chapters|episodes)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _allChaptersPath = RegExp(
+    r'^all-(?:chapters|episodes)/?$',
+  );
+
   static final RegExp _navigationLabel = RegExp(
     r'^(?:next|previous|prev|first|last|back|newer|older)\b',
     caseSensitive: false,
@@ -114,13 +123,35 @@ class GenericHtmlExtractor implements ContentExtractor {
       );
     }
 
-    return parseHtml(response.body, response.uri);
+    final base = response.uri;
+    final document = html_parser.parse(response.body);
+    final chapters = _chapters(document, base);
+    final fullListUrl = _allChaptersLink(document, base);
+    if (fullListUrl == null) {
+      return _parseDocument(document, base, chapters);
+    }
+
+    final allChapters = await _readAllChapters(fullListUrl, chapters);
+    return _parseDocument(document, base, allChapters);
   }
 
   /// Parses already-fetched HTML without loading subresources or running scripts.
   ExtractedPage parseHtml(String body, Uri baseUri, {String? extractorId}) {
     final document = html_parser.parse(body);
-    final base = baseUri;
+    return _parseDocument(
+      document,
+      baseUri,
+      _chapters(document, baseUri),
+      extractorId: extractorId,
+    );
+  }
+
+  ExtractedPage _parseDocument(
+    Document document,
+    Uri base,
+    List<ExtractedChapter> chapters, {
+    String? extractorId,
+  }) {
     final meta = _metaMap(document);
     final jsonLd = _jsonLdItems(document);
 
@@ -199,7 +230,6 @@ class GenericHtmlExtractor implements ContentExtractor {
 
     final imageUrls = _images(document, base);
     final video = _videoFromJsonLd(jsonLd, base) ?? _video(document, base);
-    final chapters = _chapters(document, base);
     final text = _text(document);
     final schemaTypes = _schemaTypes(jsonLd);
 
@@ -551,6 +581,53 @@ class GenericHtmlExtractor implements ContentExtractor {
 
   // --- text and chapters -----------------------------------------------------
 
+  Uri? _allChaptersLink(Document document, Uri base) {
+    final seriesPath = base.path.endsWith('/') ? base.path : '${base.path}/';
+    for (final anchor in document.querySelectorAll('a[href]')) {
+      final label = _clean(anchor.text) ?? _clean(anchor.attributes['title']);
+      if (label == null || !_allChaptersLabel.hasMatch(label)) continue;
+
+      final url = _resolve(anchor.attributes['href'], base);
+      if (url == null ||
+          url.scheme != base.scheme ||
+          url.host != base.host ||
+          url.port != base.port ||
+          url.userInfo.isNotEmpty ||
+          !url.path.startsWith(seriesPath) ||
+          !_allChaptersPath.hasMatch(url.path.substring(seriesPath.length))) {
+        continue;
+      }
+      return url.removeFragment();
+    }
+    return null;
+  }
+
+  Future<List<ExtractedChapter>> _readAllChapters(
+    Uri url,
+    List<ExtractedChapter> chapters,
+  ) async {
+    final ExtractorResponse response;
+    try {
+      response = await _client.get(url);
+    } on ExtractorException {
+      // The ordinary series page is still useful if the full list is offline.
+      return chapters;
+    }
+    final finalUrl = response.uri;
+    if (finalUrl.scheme != url.scheme ||
+        finalUrl.host != url.host ||
+        finalUrl.port != url.port ||
+        finalUrl.path != url.path) {
+      return chapters;
+    }
+
+    final fullList = _chapters(html_parser.parse(response.body), finalUrl);
+    final byUrl = {
+      for (final chapter in [...chapters, ...fullList]) chapter.url: chapter,
+    };
+    return _sortChapters(byUrl.values);
+  }
+
   String? _text(Document document) {
     Element? scope;
     for (final selector in _contentScopes) {
@@ -634,8 +711,11 @@ class GenericHtmlExtractor implements ContentExtractor {
       );
     }
 
-    final chapters = byUrl.values.toList(growable: false);
+    return _sortChapters(byUrl.values);
+  }
 
+  List<ExtractedChapter> _sortChapters(Iterable<ExtractedChapter> entries) {
+    final chapters = entries.toList(growable: false);
     final allNumbered =
         chapters.length > 1 &&
         chapters.every(
