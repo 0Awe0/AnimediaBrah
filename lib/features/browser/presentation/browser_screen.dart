@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/web_links.dart';
+import '../../../domain/services/browser_page_snapshot.dart';
 import '../../../domain/services/link_import_service.dart';
 import 'browser_providers.dart';
 import 'widgets/import_preview_sheet.dart';
@@ -211,11 +212,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
     setState(() => _sheetOpen = true);
     try {
+      final snapshot = await _capturePage(webUri);
+      if (!mounted) {
+        return;
+      }
       final result = await showModalBottomSheet<LinkImportResult>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (context) => ImportPreviewSheet(url: webUri),
+        builder: (context) =>
+            ImportPreviewSheet(url: webUri, snapshot: snapshot),
       );
       if (!mounted || result == null) {
         return;
@@ -240,6 +246,29 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       if (mounted) {
         setState(() => _sheetOpen = false);
       }
+    }
+  }
+
+  /// Reads the live page into a compact snapshot, or returns null when the
+  /// WebView is unavailable or the page is not ready. The importer then falls
+  /// back to a normal HTTP fetch.
+  Future<BrowserPageSnapshot?> _capturePage(Uri fallbackUrl) async {
+    final controller = _controller;
+    if (controller == null || _loadFailed) {
+      return null;
+    }
+
+    try {
+      final capture = await controller.evaluateJavascript(
+        source: browserPageSnapshotScript,
+      );
+      final snapshot = BrowserPageSnapshot.fromCapture(
+        capture,
+        fallbackUrl: fallbackUrl,
+      );
+      return snapshot.hasContent ? snapshot : null;
+    } on Object {
+      return null;
     }
   }
 
