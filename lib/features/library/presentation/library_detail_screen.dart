@@ -115,25 +115,25 @@ class LibraryDetailScreen extends ConsumerWidget {
       builder: (context) =>
           _ChangeTypeDialog(title: item.entry.title, initial: item.entry.type),
     );
-    if (selected == null || selected == item.entry.type) {
+    if (!context.mounted || selected == null || selected == item.entry.type) {
       return;
     }
 
-    await ref
-        .read(libraryRepositoryProvider)
-        .updateEntryType(item.id, selected);
+    String message;
+    try {
+      await ref
+          .read(libraryRepositoryProvider)
+          .updateEntryType(item.id, selected);
+      message = 'Now using the ${selected.label.toLowerCase()} reader.';
+    } catch (_) {
+      message = "Couldn't change the content type. Try again.";
+    }
     if (!context.mounted) {
       return;
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Now using the ${selected.label.toLowerCase()} reader.',
-          ),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -157,6 +157,7 @@ class _ChangeTypeDialogState extends State<_ChangeTypeDialog> {
     final colors = context.colors;
 
     return AlertDialog(
+      scrollable: true,
       title: const Text('Change content type'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -170,20 +171,18 @@ class _ChangeTypeDialogState extends State<_ChangeTypeDialog> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          SegmentedButton<ContentType>(
-            showSelectedIcon: false,
-            segments: [
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
               for (final type in ContentType.values)
-                ButtonSegment(
-                  value: type,
-                  icon: Icon(_typeIcon(type), size: 17),
+                ChoiceChip(
+                  avatar: Icon(_typeIcon(type), size: 17),
                   label: Text(type.label),
+                  selected: _type == type,
+                  onSelected: (_) => setState(() => _type = type),
                 ),
             ],
-            selected: {_type},
-            onSelectionChanged: (selection) {
-              setState(() => _type = selection.first);
-            },
           ),
         ],
       ),

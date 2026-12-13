@@ -140,21 +140,22 @@ class LibraryCard extends StatelessWidget {
               ],
             ),
           ),
-          if (item.hasDownloads)
+          if (item.hasDownloads || item.hasUpdates)
             Positioned(
               left: AppSpacing.xs,
               right: AppSpacing.xs,
               bottom: AppSpacing.sm,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _offlineBadge(context),
+              child: Wrap(
+                alignment: item.hasDownloads
+                    ? WrapAlignment.spaceBetween
+                    : WrapAlignment.end,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  if (item.hasDownloads) _offlineBadge(context),
+                  if (item.hasUpdates) _updateBadge(context),
+                ],
               ),
-            ),
-          if (item.hasUpdates)
-            Positioned(
-              right: AppSpacing.xs,
-              bottom: AppSpacing.sm,
-              child: _updateBadge(context),
             ),
           if (item.isStarted)
             Positioned(

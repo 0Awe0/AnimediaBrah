@@ -149,12 +149,14 @@ void main() {
     );
   });
 
-  testWidgets('home fits a small phone without overflow', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
+  testWidgets('home fits a small phone with larger text', (tester) async {
+    tester.view.physicalSize = const Size(320, 740);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
 
     await bootToHome(tester);

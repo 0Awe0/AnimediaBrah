@@ -334,79 +334,65 @@ class _PreviewBody extends StatelessWidget {
     final chapters = preview.chaptersFor(mode);
     final warnings = preview.warningsFor(selectedType, mode);
     final resolvedMode = preview.resolvedMode(mode);
+    final title = Text(preview.title, style: context.textTheme.titleLarge);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
+            if (constraints.maxWidth < (largeText ? 400 : 260)) {
+              return title;
+            }
+            return Row(
+              children: [
+                _Cover(url: preview.coverUrl),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: title),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          [
+            preview.siteName,
+            '${chapters.length} '
+                '${chapters.length == 1 ? 'chapter' : 'chapters'}',
+            if (preview.author != null) preview.author!,
+          ].join(' · '),
+          style: context.textTheme.bodySmall?.copyWith(
+            color: colors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Add as',
+          style: context.textTheme.labelMedium?.copyWith(
+            color: colors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
           children: [
-            _Cover(url: preview.coverUrl),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    preview.title,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Add as',
-                    style: context.textTheme.labelMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      for (final type in ContentType.values)
-                        ChoiceChip(
-                          key: ValueKey('import-type-${type.name}'),
-                          selected: selectedType == type,
-                          onSelected: (_) => onTypeChanged(type),
-                          avatar: Icon(
-                            _typeIcon(type),
-                            size: 15,
-                            color: selectedType == type
-                                ? colors.accentText
-                                : colors.textSecondary,
-                          ),
-                          label: Text(type.label),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      if (preview.isUpdate)
-                        Chip(
-                          avatar: Icon(
-                            AppIcons.check,
-                            size: 14,
-                            color: colors.textPrimary,
-                          ),
-                          label: const Text('In your library'),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    [
-                      preview.siteName,
-                      '${chapters.length} '
-                          '${chapters.length == 1 ? 'chapter' : 'chapters'}',
-                      if (preview.author != null) preview.author!,
-                    ].join(' · '),
-                    style: context.textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
+            for (final type in ContentType.values)
+              ChoiceChip(
+                key: ValueKey('import-type-${type.name}'),
+                selected: selectedType == type,
+                onSelected: (_) => onTypeChanged(type),
+                avatar: Icon(_typeIcon(type), size: 15),
+                label: Text(type.label),
+                visualDensity: VisualDensity.compact,
               ),
-            ),
+            if (preview.isUpdate)
+              const Chip(
+                avatar: Icon(AppIcons.check, size: 14),
+                label: Text('In your library'),
+                visualDensity: VisualDensity.compact,
+              ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),

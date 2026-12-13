@@ -12,6 +12,9 @@ import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
+import 'package:animediabrah/features/library/domain/library_item.dart';
+import 'package:animediabrah/features/library/presentation/library_detail_screen.dart';
+import 'package:animediabrah/features/library/presentation/library_providers.dart';
 import 'package:animediabrah/features/library/presentation/library_screen.dart';
 import 'package:animediabrah/features/library/presentation/update_providers.dart';
 
@@ -101,6 +104,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
   }
+
+  testWidgets('content type choices wrap on a small phone with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 520);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    final entry = (await repository.libraryOnce()).firstWhere(
+      (entry) => entry.type == ContentType.manga,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          libraryOverviewProvider.overrideWithValue(
+            AsyncData([LibraryItem(entry: entry)]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: LibraryDetailScreen(libraryId: entry.id!),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change type'));
+    await tester.pumpAndSettle();
+
+    final novel = find.widgetWithText(ChoiceChip, 'Novel');
+    await tester.ensureVisible(novel);
+    await tester.tap(novel);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(novel).selected, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect((await repository.findEntry(entry.id!))!.type, ContentType.novel);
+  });
 
   testWidgets('adult titles are hidden unless the profile opts in', (
     tester,

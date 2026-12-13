@@ -71,8 +71,9 @@ void main() {
     WidgetTester tester,
     Uri url, {
     required Future<bool> Function(Uri) launch,
+    Size size = const Size(420, 820),
   }) async {
-    tester.view.physicalSize = const Size(420, 820);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -139,11 +140,14 @@ void main() {
   testWidgets('only tapping Open in Brave launches the browser', (
     tester,
   ) async {
-    final uri = Uri.parse('https://example.com/story');
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final uri = Uri.parse('https://example.com/story/${'long-title-' * 40}');
     final opened = <Uri>[];
     await pumpBrowser(
       tester,
       uri,
+      size: const Size(320, 560),
       launch: (target) async {
         opened.add(target);
         return false;
@@ -151,6 +155,9 @@ void main() {
     );
     expect(opened, isEmpty);
     expect(find.text('Link options'), findsOneWidget);
+    expect(find.text('Open in Brave').hitTestable(), findsOneWidget);
+    expect(find.text('Add this link to library').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.tap(find.text('Open in Brave'));
     await tester.pumpAndSettle();
     expect(opened, [uri]);

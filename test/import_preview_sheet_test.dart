@@ -45,10 +45,13 @@ void main() {
 
   tearDown(() => db.close());
 
-  ExtractedPage seriesPage({List<ExtractedChapter> chapters = const []}) {
+  ExtractedPage seriesPage({
+    String title = 'The Lantern Library',
+    List<ExtractedChapter> chapters = const [],
+  }) {
     return ExtractedPage(
       url: Uri.parse('https://example.com/manga/lantern'),
-      title: 'The Lantern Library',
+      title: title,
       extractorId: 'test-site',
       siteName: 'Example Stories',
       kindHint: ExtractedKind.manga,
@@ -95,7 +98,18 @@ void main() {
   testWidgets('type and page mode can be corrected before saving', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    const title =
+        'The Lantern Library and the Adventures of Its Extraordinary Readers';
     final page = seriesPage(
+      title: title,
       chapters: [
         ExtractedChapter(
           title: 'Chapter 1',
@@ -117,12 +131,21 @@ void main() {
 
     await pumpSheet(tester, service);
 
+    expect(find.text(title), findsOneWidget);
+    expect(tester.widget<Text>(find.text(title)).maxLines, isNull);
+    expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('import-type-manga')), findsOneWidget);
     expect(find.textContaining('2 chapters'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('import-type-novel')));
+    final novelChip = find.byKey(const ValueKey('import-type-novel'));
+    await tester.ensureVisible(novelChip);
+    await tester.tap(novelChip);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('import-mode-singleChapter')));
+    final singleChapterChip = find.byKey(
+      const ValueKey('import-mode-singleChapter'),
+    );
+    await tester.ensureVisible(singleChapterChip);
+    await tester.tap(singleChapterChip);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('1 chapter'), findsOneWidget);

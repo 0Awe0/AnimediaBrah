@@ -78,50 +78,58 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final query = widget.sourceQuery;
     return Scaffold(
       appBar: AppBar(title: const Text('Link options')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: SizedBox(
-            width: 460,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (uri == null)
-                  Text(
-                    "That link doesn't look right",
-                    style: context.textTheme.titleLarge,
-                  )
-                else ...[
-                  SelectableText(uri.toString()),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton.icon(
-                    onPressed: _opening ? null : _open,
-                    icon: const Icon(AppIcons.link),
-                    label: Text(_opening ? 'Opening…' : 'Open in Brave'),
-                  ),
-                  if (_launchFailed)
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: SizedBox(
+              width: 460,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (uri == null)
+                    Text(
+                      "That link doesn't look right",
+                      style: context.textTheme.titleLarge,
+                    )
+                  else ...[
+                    Text(uri.host, style: context.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton.icon(
+                      onPressed: _opening ? null : _open,
+                      icon: const Icon(AppIcons.link),
+                      label: Text(_opening ? 'Opening…' : 'Open in Brave'),
+                    ),
+                    if (_launchFailed)
+                      const Text(
+                        'Could not open Brave. Install Brave and try again, '
+                        'or copy the address above into your browser.',
+                      ),
+                    const SizedBox(height: AppSpacing.xs),
+                    OutlinedButton(
+                      onPressed: _addToLibrary,
+                      child: const Text('Add this link to library'),
+                    ),
                     const Text(
-                      'Could not open Brave. Install Brave and try again, '
-                      'or copy the address above into your browser.',
+                      'Import reads the public page without running scripts. '
+                      'Use the series link to find chapter or episode links.',
                     ),
-                  if (query != null && query.isNotEmpty)
-                    TextButton(
-                      onPressed: () =>
-                          Clipboard.setData(ClipboardData(text: query)),
-                      child: Text('Copy search: $query'),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton(
-                    onPressed: _addToLibrary,
-                    child: const Text('Add this link to library'),
-                  ),
-                  const Text(
-                    'Import reads the public page without running scripts. '
-                    'Use the series link to find chapter or episode links.',
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                    SelectableText(uri.toString()),
+                    if (query != null && query.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(query),
+                      TextButton(
+                        onPressed: () =>
+                            Clipboard.setData(ClipboardData(text: query)),
+                        child: const Text('Copy search'),
+                      ),
+                    ],
+                  ],
+                  TextButton(onPressed: _close, child: const Text('Go back')),
                 ],
-                TextButton(onPressed: _close, child: const Text('Go back')),
-              ],
+              ),
             ),
           ),
         ),

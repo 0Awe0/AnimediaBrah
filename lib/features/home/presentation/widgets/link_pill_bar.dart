@@ -61,8 +61,8 @@ class _LinkPillBarState extends State<LinkPillBar> {
       color: colors.surface,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 60,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
         child: Row(
           children: [
             const SizedBox(width: AppSpacing.xs),

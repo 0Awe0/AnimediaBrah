@@ -39,14 +39,14 @@ class HomeHeroCard extends StatelessWidget {
               color: colors.secondary.withValues(alpha: 0.22),
             ),
           ),
-          SizedBox(
-            height:
-                208 +
-                (MediaQuery.textScalerOf(context).scale(20) - 20).clamp(0, 52) *
-                    5,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 208),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final coverWidth = constraints.maxWidth < 360 ? 82.0 : 104.0;
+                final showCover =
+                    constraints.maxWidth >= 360 ||
+                    MediaQuery.textScalerOf(context).scale(16) <= 24;
 
                 return Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
@@ -54,23 +54,17 @@ class HomeHeroCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _ContinueChip(type: item.type),
-                            const Spacer(),
+                            const SizedBox(height: AppSpacing.sm),
                             Text(
                               item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                               style: context.textTheme.headlineSmall,
                             ),
                             const SizedBox(height: AppSpacing.xxs),
-                            Text(
-                              item.meta,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.textTheme.bodySmall,
-                            ),
+                            Text(item.meta, style: context.textTheme.bodySmall),
                             const SizedBox(height: AppSpacing.sm),
                             FilledButton.icon(
                               onPressed: onPlay,
@@ -81,31 +75,29 @@ class HomeHeroCard extends StatelessWidget {
                                 ),
                               ),
                               icon: const Icon(AppIcons.play, size: 18),
-                              label: Text(
-                                item.episodeLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              label: Text(item.episodeLabel),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      ExcludeSemantics(
-                        child: Transform.rotate(
-                          angle: -0.04,
-                          child: CoverArt(
-                            item: HomeItem(
-                              title: item.title,
-                              type: item.type,
-                              chapter: item.episodeLabel,
-                              colors: item.colors,
+                      if (showCover) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        ExcludeSemantics(
+                          child: Transform.rotate(
+                            angle: -0.04,
+                            child: CoverArt(
+                              item: HomeItem(
+                                title: item.title,
+                                type: item.type,
+                                chapter: item.episodeLabel,
+                                colors: item.colors,
+                              ),
+                              width: coverWidth,
+                              showTitle: false,
                             ),
-                            width: coverWidth,
-                            showTitle: false,
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 );
