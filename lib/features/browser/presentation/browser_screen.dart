@@ -259,14 +259,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
 
     try {
-      final capture = await controller.evaluateJavascript(
-        source: browserPageSnapshotScript,
-      );
+      final capture = await controller
+          .evaluateJavascript(source: browserPageSnapshotScript)
+          .timeout(const Duration(seconds: 3));
       final snapshot = BrowserPageSnapshot.fromCapture(
         capture,
         fallbackUrl: fallbackUrl,
       );
-      return snapshot.hasContent ? snapshot : null;
+      if (snapshot.url != fallbackUrl || !snapshot.hasContent) return null;
+      return snapshot;
     } on Object {
       return null;
     }
@@ -488,10 +489,48 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           initialUrlRequest: URLRequest(url: WebUri(initialUrl.toString())),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
-            mediaPlaybackRequiresUserGesture: false,
+            javaScriptCanOpenWindowsAutomatically: false,
+            mediaPlaybackRequiresUserGesture: true,
             supportZoom: true,
-            useShouldOverrideUrlLoading: false,
+            useShouldOverrideUrlLoading: true,
+            supportMultipleWindows: true,
+            safeBrowsingEnabled: true,
+            thirdPartyCookiesEnabled: false,
+            allowFileAccess: false,
+            allowContentAccess: false,
+            allowFileAccessFromFileURLs: false,
+            allowUniversalAccessFromFileURLs: false,
+            mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+            geolocationEnabled: false,
+            isFraudulentWebsiteWarningEnabled: true,
+            contentBlockers: [
+              ContentBlocker(
+                trigger: ContentBlockerTrigger(
+                  urlFilter: r'^https?://([a-z0-9-]+\.)*(doubleclick\.net|googlesyndication\.com|google-analytics\.com|googleadservices\.com)([:/]|$)',
+                ),
+                action: ContentBlockerAction(
+                  type: ContentBlockerActionType.BLOCK,
+                ),
+              ),
+            ],
           ),
+          shouldOverrideUrlLoading: (controller, action) async {
+            if (!action.isForMainFrame) return NavigationActionPolicy.ALLOW;
+            final url = action.request.url;
+            if (url != null &&
+                (url.scheme == 'https' || url.scheme == 'http') &&
+                url.host.isNotEmpty) {
+              return NavigationActionPolicy.ALLOW;
+            }
+            return NavigationActionPolicy.CANCEL;
+          },
+          onCreateWindow: (controller, action) async => false,
+          onPermissionRequest: (controller, request) async =>
+              PermissionResponse(action: PermissionResponseAction.DENY),
+          onSafeBrowsingHit: (controller, url, threatType) async =>
+              SafeBrowsingResponse(
+                action: SafeBrowsingResponseAction.BACK_TO_SAFETY,
+              ),
           onWebViewCreated: (controller) {
             _controller = controller;
             _syncNavigation(controller);
