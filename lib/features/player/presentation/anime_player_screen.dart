@@ -842,6 +842,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
             : "Couldn't open this episode. Check your connection.",
         onRetry: _load,
         onBack: () => context.pop(),
+        sourceUrl: Uri.tryParse(widget.session.chapter.url ?? ''),
       );
     }
 

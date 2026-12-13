@@ -515,6 +515,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                     : "Couldn't open this chapter. Check your connection.",
                 onRetry: _load,
                 onBack: () => context.pop(),
+                sourceUrl: Uri.tryParse(widget.session.chapter.url ?? ''),
               ),
             ),
           if (content != null) ...[

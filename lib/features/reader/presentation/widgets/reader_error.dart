@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/web_links.dart';
 import '../../../../core/widgets/app_logo.dart';
 
 /// Friendly dead end for reader and player failures.
@@ -12,12 +13,17 @@ class ReaderErrorScreen extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.onBack,
+    this.sourceUrl,
     this.title = "Couldn't open that chapter",
   });
 
   final String message;
   final VoidCallback onRetry;
   final VoidCallback? onBack;
+
+  /// Original chapter or page address, offered as a browser fallback.
+  final Uri? sourceUrl;
+
   final String title;
 
   void _back(BuildContext context) {
@@ -35,6 +41,10 @@ class ReaderErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final sourceUrl = this.sourceUrl;
+    final canOpenInBrowser =
+        sourceUrl != null &&
+        (sourceUrl.scheme == 'http' || sourceUrl.scheme == 'https');
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -78,8 +88,26 @@ class ReaderErrorScreen extends StatelessWidget {
                         icon: const Icon(AppIcons.arrowClockwise, size: 18),
                         label: const Text('Try again'),
                       ),
+                      if (canOpenInBrowser)
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              context.push(browseLocationFor(sourceUrl)),
+                          icon: const Icon(AppIcons.linkSimple, size: 18),
+                          label: const Text('Open in browser'),
+                        ),
                     ],
                   ),
+                  if (canOpenInBrowser) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'If the site uses a player or script this app cannot read, '
+                      'you can still open the page in the browser.',
+                      textAlign: TextAlign.center,
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
