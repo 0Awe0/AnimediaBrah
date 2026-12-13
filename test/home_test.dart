@@ -9,11 +9,14 @@ import 'package:animediabrah/features/browser/presentation/browser_providers.dar
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
 import 'package:animediabrah/features/home/presentation/home_preview.dart';
 
-Future<void> bootToHome(WidgetTester tester) async {
+Future<void> bootToHome(WidgetTester tester, {List<Uri>? openedLinks}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        openBraveProvider.overrideWithValue((_) async => true),
+        openBraveProvider.overrideWithValue((uri) async {
+          openedLinks?.add(uri);
+          return true;
+        }),
         homeFeedProvider.overrideWithValue(const AsyncData(HomeFeed.preview)),
       ],
       child: const AnimediaBrahApp(),
@@ -64,7 +67,9 @@ void main() {
     );
   });
 
-  testWidgets('valid links open the Brave handoff screen', (tester) async {
+  testWidgets('pasted links wait for a choice before opening Brave', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -72,7 +77,8 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await bootToHome(tester);
+    final openedLinks = <Uri>[];
+    await bootToHome(tester, openedLinks: openedLinks);
 
     await tester.enterText(find.byType(TextField).first, 'example.com/story');
     await tester.tap(find.text('Go'));
@@ -80,9 +86,15 @@ void main() {
 
     expect(find.byType(BrowserScreen), findsOneWidget);
     expect(find.text('Open in Brave'), findsOneWidget);
+    expect(find.text('Add this link to library'), findsOneWidget);
+    expect(openedLinks, isEmpty);
+
+    await tester.tap(find.text('Open in Brave'));
+    await tester.pumpAndSettle();
+    expect(openedLinks, [Uri.parse('https://example.com/story')]);
   });
 
-  testWidgets('clipboard links are offered and open the browser', (
+  testWidgets('clipboard links are offered without launching Brave', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 900);
@@ -103,7 +115,8 @@ void main() {
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
 
-    await bootToHome(tester);
+    final openedLinks = <Uri>[];
+    await bootToHome(tester, openedLinks: openedLinks);
 
     expect(find.text('Link on your clipboard'), findsOneWidget);
     expect(find.text('example.com/from-clipboard'), findsOneWidget);
@@ -113,6 +126,8 @@ void main() {
 
     expect(find.byType(BrowserScreen), findsOneWidget);
     expect(find.text('https://example.com/from-clipboard'), findsWidgets);
+    expect(find.text('Add this link to library'), findsOneWidget);
+    expect(openedLinks, isEmpty);
   });
 
   testWidgets('preview covers explain themselves', (tester) async {
