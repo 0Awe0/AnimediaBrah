@@ -47,10 +47,12 @@ Only add pages you have the right to access. The app saves the link and chapter
 list, not the content itself.
 
 The in-app browser restricts top-level navigation to web addresses and denies
-requests for device permissions. On Android it also enables WebView Safe
-Browsing, blocks mixed content and third-party cookies, and filters requests
-to several common advertising and tracking domains. Protection varies by
-platform and does not include the full Brave Shields filter lists.
+requests for device permissions. On Windows and Android, it blocks website
+file downloads and attempts to open external apps. Saving supported media
+through the library's own download controls still works. On Android it also
+enables WebView Safe Browsing, blocks mixed content and third-party cookies,
+and filters requests to several common advertising and tracking domains.
+Protection varies by platform and does not include Brave Shields filter lists.
 
 If a saved title is missing chapters or episodes, reopen its series page,
 expand the list if the site offers that option, and import it again as a

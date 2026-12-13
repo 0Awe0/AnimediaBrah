@@ -493,6 +493,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             mediaPlaybackRequiresUserGesture: true,
             supportZoom: true,
             useShouldOverrideUrlLoading: true,
+            useOnDownloadStart: true,
+            // Android does not send subframe navigations through the Dart
+            // navigation callback. Block external schemes in those frames too.
+            regexToCancelSubFramesLoading:
+                r'(?i)^(?!https?://|about:blank(?:[?#]|$)|blob:https?://).+',
             supportMultipleWindows: true,
             safeBrowsingEnabled: true,
             thirdPartyCookiesEnabled: false,
@@ -503,6 +508,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
             geolocationEnabled: false,
             isFraudulentWebsiteWarningEnabled: true,
+            reputationCheckingRequired: true,
+            browserAcceleratorKeysEnabled: false,
+            disableContextMenu: true,
             contentBlockers: [
               ContentBlocker(
                 trigger: ContentBlockerTrigger(
@@ -525,6 +533,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             return NavigationActionPolicy.CANCEL;
           },
           onCreateWindow: (controller, action) async => false,
+          onDownloadStarting: (controller, request) async {
+            // Windows requires an explicit cancellation. Android only
+            // reports the download; the app never starts it.
+            if (mounted) {
+              _showMessage('File download blocked in the in-app browser.');
+            }
+            return DownloadStartResponse(
+              action: DownloadStartResponseAction.CANCEL,
+              handled: true,
+            );
+          },
+          onLaunchingExternalUriScheme: (controller, request) async {
+            // WebView2 can ask Windows to open an app without going through
+            // the top-level navigation callback.
+            if (mounted) {
+              _showMessage('This page was blocked from opening another app.');
+            }
+            return LaunchingExternalUriSchemeResponse(cancel: true);
+          },
           onPermissionRequest: (controller, request) async =>
               PermissionResponse(action: PermissionResponseAction.DENY),
           onSafeBrowsingHit: (controller, url, threatType) async =>
