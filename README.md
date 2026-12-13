@@ -118,14 +118,18 @@ flutter doctor -v
 ```
 
 ```powershell
-# Installable test APK
+# Rebuild and install the debug APK
 flutter build apk --debug --no-pub
-adb install -r build\app\outputs\flutter-apk\app-debug.apk
+flutter install --debug
 
 # Release APK and Play Store bundle
 flutter build apk --release --no-pub
 flutter build appbundle --release --no-pub
 ```
+
+`flutter install --debug` installs the APK already on disk. Rebuild it after
+changing the source, or use `flutter run -d <device-id>` to build and launch the
+current code in one step.
 
 The release APK is `build/app/outputs/flutter-apk/app-release.apk`; the bundle
 is `build/app/outputs/bundle/release/app-release.aab`. Use an APK for side-loading
