@@ -38,7 +38,7 @@ class _SharedLinkListenerState extends ConsumerState<SharedLinkListener> {
       if (!mounted) {
         return;
       }
-      ref.read(routerProvider).go(browseLocationFor(uri));
+      ref.read(routerProvider).go(browseLocationFor(uri, importOnly: true));
     });
     WidgetsBinding.instance.scheduleFrame();
   }

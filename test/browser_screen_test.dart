@@ -67,7 +67,12 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pumpBrowser(WidgetTester tester, Uri url) async {
+  Future<void> pumpBrowser(
+    WidgetTester tester,
+    Uri url, {
+    required Future<bool> Function(Uri) launch,
+    bool openOnArrival = true,
+  }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -78,24 +83,29 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          webViewAvailableProvider.overrideWithValue(false),
+          openBraveProvider.overrideWithValue(launch),
           linkImportServiceProvider.overrideWithValue(service),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
-          home: BrowserScreen(initialUrl: url),
+          home: BrowserScreen(initialUrl: url, openOnArrival: openOnArrival),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('browser explains the fallback and still imports the link', (
+  testWidgets('importing a shared link does not launch the browser', (
     tester,
   ) async {
-    await pumpBrowser(tester, Uri.parse('https://example.com/manga/lantern'));
+    await pumpBrowser(
+      tester,
+      Uri.parse('https://example.com/manga/lantern'),
+      launch: (_) async =>
+          fail('Shared links must not launch Brave automatically'),
+      openOnArrival: false,
+    );
 
-    expect(find.text("This build can't show web pages inline"), findsOneWidget);
     expect(find.text('https://example.com/manga/lantern'), findsWidgets);
 
     await tester.tap(find.text('Add this link to library'));
@@ -128,17 +138,20 @@ void main() {
     expect(find.text('Go back'), findsOneWidget);
   });
 
-  testWidgets('typing a bad address keeps the browser open', (tester) async {
-    await pumpBrowser(tester, Uri.parse('https://example.com/story'));
-
-    await tester.enterText(find.byType(TextField), 'not a link');
-    await tester.testTextInput.receiveAction(TextInputAction.go);
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text("That doesn't look like a web link. Try an https address."),
-      findsOneWidget,
+  testWidgets('browsing launches Brave and reports a failed handoff', (
+    tester,
+  ) async {
+    final uri = Uri.parse('https://example.com/story');
+    final opened = <Uri>[];
+    await pumpBrowser(
+      tester,
+      uri,
+      launch: (target) async {
+        opened.add(target);
+        return false;
+      },
     );
-    expect(find.text("This build can't show web pages inline"), findsOneWidget);
+    expect(opened, [uri]);
+    expect(find.textContaining('Could not open Brave'), findsOneWidget);
   });
 }

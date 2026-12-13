@@ -5,7 +5,6 @@ import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
-import 'package:animediabrah/domain/services/browser_page_snapshot.dart';
 import 'package:animediabrah/domain/services/content_type_detector.dart';
 import 'package:animediabrah/domain/services/import_page_mode.dart';
 import 'package:animediabrah/domain/services/link_import_service.dart';
@@ -248,66 +247,6 @@ void main() {
       preview.chapters.single.url,
       'https://example.com/manga/lantern/chapter-4',
     );
-  });
-
-  test('prepare reads the page captured in the browser', () async {
-    final snapshotUrl = Uri.parse('https://example.com/manga/lantern');
-    final snapshot = BrowserPageSnapshot(
-      url: snapshotUrl,
-      html:
-          '<html><head><title>Rendered Lantern</title>'
-          '<meta property="og:site_name" content="Rendered Site"></head>'
-          '<body><article>${'A rendered chapter under the lanterns. ' * 6}'
-          '</article>'
-          '<a href="/manga/lantern/1">Chapter 1</a>'
-          '<a href="/manga/lantern/2">Chapter 2</a>'
-          '</body></html>',
-    );
-    final httpPage = ExtractedPage(
-      url: snapshotUrl,
-      title: 'HTTP fallback title',
-      extractorId: 'test-site',
-    );
-
-    final preview = await serviceFor(httpPage)
-        .prepare(snapshotUrl, snapshot: snapshot);
-
-    expect(preview.usedRenderedPage, isTrue);
-    expect(preview.title, 'Rendered Lantern');
-    expect(preview.siteName, 'Rendered Site');
-    expect(preview.chapterCount, 2);
-  });
-
-  test('a snapshot from another site is ignored', () async {
-    final snapshot = BrowserPageSnapshot(
-      url: Uri.parse('https://other.example/manga/lantern'),
-      html:
-          '<html><head><title>Other site</title></head>'
-          '<body><article>${'Some other page. ' * 20}</article></body></html>',
-    );
-
-    final preview = await serviceFor(mangaPage()).prepare(
-      Uri.parse('https://example.com/manga/lantern'),
-      snapshot: snapshot,
-    );
-
-    expect(preview.usedRenderedPage, isFalse);
-    expect(preview.title, 'The Lantern Library');
-  });
-
-  test('an empty snapshot falls back to the HTTP fetch', () async {
-    final snapshot = BrowserPageSnapshot(
-      url: Uri.parse('https://example.com/manga/lantern'),
-      html: '',
-    );
-
-    final preview = await serviceFor(mangaPage()).prepare(
-      Uri.parse('https://example.com/manga/lantern'),
-      snapshot: snapshot,
-    );
-
-    expect(preview.usedRenderedPage, isFalse);
-    expect(preview.chapterCount, 2);
   });
 
   test(

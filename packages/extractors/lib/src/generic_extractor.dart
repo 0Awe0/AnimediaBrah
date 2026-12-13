@@ -117,8 +117,7 @@ class GenericHtmlExtractor implements ContentExtractor {
     return parseHtml(response.body, response.uri);
   }
 
-  /// Parses already-fetched HTML. Used by the generic client and by the app
-  /// when it captures the rendered page from the in-app browser.
+  /// Parses already-fetched HTML without loading subresources or running scripts.
   ExtractedPage parseHtml(String body, Uri baseUri, {String? extractorId}) {
     final document = html_parser.parse(body);
     final base = baseUri;

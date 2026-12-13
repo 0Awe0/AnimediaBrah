@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/providers.dart';
 import '../../../../core/database/app_database.dart';
@@ -8,6 +7,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../domain/entities/library_entry.dart';
 import '../../../../domain/entities/media_tracker.dart';
+import '../../../browser/presentation/browser_providers.dart';
 
 final _trackersProvider = StreamProvider.autoDispose
     .family<List<TrackerLink>, int>(
@@ -66,15 +66,9 @@ class TrackerSheet extends ConsumerWidget {
         final uri =
             tracker.titleUrl(saved?.url ?? '', entry.type) ??
             tracker.search(entry.title, entry.type);
-        try {
-          if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-            return;
-          }
-        } on Object {
-          // Show the same message when the OS cannot open a browser.
-        }
-        if (context.mounted) {
-          _message(context, 'Could not open ${tracker.label}.');
+        final opened = await ref.read(openBraveProvider)(uri);
+        if (context.mounted && !opened) {
+          _message(context, 'Could not open ${tracker.label} in Brave.');
         }
       },
       trailing: IconButton(

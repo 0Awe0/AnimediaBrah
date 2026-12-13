@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/app.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
+import 'package:animediabrah/features/browser/presentation/browser_providers.dart';
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
 import 'package:animediabrah/features/home/presentation/home_preview.dart';
 
@@ -12,6 +13,7 @@ Future<void> bootToHome(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        openBraveProvider.overrideWithValue((_) async => true),
         homeFeedProvider.overrideWithValue(const AsyncData(HomeFeed.preview)),
       ],
       child: const AnimediaBrahApp(),
@@ -62,7 +64,7 @@ void main() {
     );
   });
 
-  testWidgets('valid links open the in-app browser', (tester) async {
+  testWidgets('valid links open the Brave handoff screen', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -77,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BrowserScreen), findsOneWidget);
-    expect(find.text("This build can't show web pages inline"), findsOneWidget);
+    expect(find.text('Open in Brave'), findsOneWidget);
   });
 
   testWidgets('clipboard links are offered and open the browser', (

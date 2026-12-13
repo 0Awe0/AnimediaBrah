@@ -1,8 +1,10 @@
 package com.animediabrah.animediabrah
 
 import android.app.PictureInPictureParams
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
@@ -17,6 +19,15 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "animediabrah/brave").setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+            } else {
+                val url = call.arguments as? String
+                result.success(url != null && openInBrave(url))
+            }
+        }
 
         MethodChannel(messenger, SHARE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -58,6 +69,24 @@ class MainActivity : FlutterActivity() {
         )
 
         pendingShare = extractSharedText(intent) ?: pendingShare
+    }
+
+    private fun openInBrave(url: String): Boolean {
+        val uri = Uri.parse(url)
+        if ((uri.scheme != "http" && uri.scheme != "https") || uri.host.isNullOrEmpty()) {
+            return false
+        }
+        val request = Intent(Intent.ACTION_VIEW, uri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setPackage("com.brave.browser")
+        return try {
+            startActivity(request)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun pipAvailable(): Boolean {

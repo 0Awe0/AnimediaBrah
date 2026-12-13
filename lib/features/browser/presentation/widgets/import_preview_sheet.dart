@@ -5,7 +5,6 @@ import '../../../../app/providers.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../domain/entities/content_type.dart';
-import '../../../../domain/services/browser_page_snapshot.dart';
 import '../../../../domain/services/import_page_mode.dart';
 import '../../../../domain/services/link_import_service.dart';
 
@@ -13,12 +12,9 @@ import '../../../../domain/services/link_import_service.dart';
 ///
 /// Pops with a [LinkImportResult] when the user confirms.
 class ImportPreviewSheet extends ConsumerStatefulWidget {
-  const ImportPreviewSheet({super.key, required this.url, this.snapshot});
+  const ImportPreviewSheet({super.key, required this.url});
 
   final Uri url;
-
-  /// A capture of the page open in the browser, when one was available.
-  final BrowserPageSnapshot? snapshot;
 
   @override
   ConsumerState<ImportPreviewSheet> createState() => _ImportPreviewSheetState();
@@ -51,7 +47,7 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
     try {
       final preview = await ref
           .read(linkImportServiceProvider)
-          .prepare(widget.url, snapshot: widget.snapshot);
+          .prepare(widget.url);
       if (!mounted) {
         return;
       }
@@ -487,15 +483,6 @@ class _PreviewBody extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   detection.signals.take(3).join(' '),
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ],
-              if (preview.usedRenderedPage) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Read from the page you opened in the browser.',
                   style: context.textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
                   ),

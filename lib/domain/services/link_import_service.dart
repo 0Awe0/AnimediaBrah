@@ -4,7 +4,6 @@ import '../entities/chapter.dart';
 import '../entities/content_type.dart';
 import '../entities/library_entry.dart';
 import '../repositories/library_repository.dart';
-import 'browser_page_snapshot.dart';
 import 'chapter_drafts.dart';
 import 'content_type_detector.dart';
 import 'import_page_mode.dart';
@@ -36,7 +35,6 @@ class LinkImportPreview {
     this.coverUrl,
     this.author,
     this.existingEntryId,
-    this.usedRenderedPage = false,
   });
 
   final Uri url;
@@ -53,9 +51,6 @@ class LinkImportPreview {
 
   /// Set when the same page is already in the library.
   final int? existingEntryId;
-
-  /// True when the preview came from the page already open in the browser.
-  final bool usedRenderedPage;
 
   bool get isUpdate => existingEntryId != null;
 
@@ -184,39 +179,14 @@ class LinkImportService {
   final LibraryRepository repository;
   final PageRoleDetector roleDetector;
 
-  Future<LinkImportPreview> prepare(
-    Uri uri, {
-    BrowserPageSnapshot? snapshot,
-  }) async {
+  Future<LinkImportPreview> prepare(Uri uri) async {
     _requireWebUri(uri);
 
-    var usedRenderedPage = false;
-    ExtractedPage? page;
-
-    if (snapshot != null &&
-        snapshot.hasContent &&
-        _sameSite(uri, snapshot.url)) {
-      try {
-        page = GenericHtmlExtractor().parseHtml(
-          snapshot.html,
-          _finalWebUri(uri, snapshot.url),
-        );
-        usedRenderedPage =
-            page.chapters.isNotEmpty || page.hasImportableContent;
-      } on Object {
-        page = null;
-      }
-      if (usedRenderedPage == false) {
-        page = null;
-      }
-    }
-
-    if (page == null) {
-      try {
-        page = await registry.extract(uri);
-      } on ExtractorException catch (error) {
-        throw LinkImportException(error.message);
-      }
+    final ExtractedPage page;
+    try {
+      page = await registry.extract(uri);
+    } on ExtractorException catch (error) {
+      throw LinkImportException(error.message);
     }
 
     final detection = detector.detect(page);
@@ -246,7 +216,6 @@ class LinkImportService {
         role: pageRole.role,
       ),
       existingEntryId: existing?.id,
-      usedRenderedPage: usedRenderedPage,
     );
   }
 
@@ -310,13 +279,6 @@ class LinkImportService {
         "That doesn't look like a web link. Paste an http or https address.",
       );
     }
-  }
-
-  /// True when both addresses point at the same site, allowing `www.` drift.
-  bool _sameSite(Uri requested, Uri captured) {
-    String host(Uri uri) =>
-        uri.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-    return host(requested) == host(captured);
   }
 
   /// Prefer the URL after redirects, but only when it is still a web address.

@@ -72,6 +72,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             context,
             state,
             BrowserScreen(
+              openOnArrival: state.uri.queryParameters['import'] != '1',
               initialUrl: uri,
               sourceQuery: state.extra is String ? state.extra as String : null,
             ),

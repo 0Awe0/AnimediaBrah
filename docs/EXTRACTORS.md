@@ -35,12 +35,10 @@ The generic parser covers most public pages already:
 - embedded `<iframe>` players, which cannot play in-app but mark the page as an
   episode the browser can open
 
-The app also imports the page that is already rendered in its own browser. The
-browser runs a read-only capture script, turns the result into compact HTML, and
-feeds it to `GenericHtmlExtractor.parseHtml`. Only visible text, links, images,
-video sources, iframes, metadata, and JSON-LD are copied; cookies, storage, and
-form values never leave the page. If the capture fails or is empty, the import
-falls back to a normal HTTP fetch.
+When asked to import a link, the app fetches public HTML over HTTP and parses
+it locally. Browsing happens separately in Brave, so import cannot read its
+rendered page, cookies, or history. Links inserted only by page scripts may
+not be available to the importer.
 
 Write a site parser when the general heuristics pick the wrong title, miss a
 chapter list, or need a site-specific content type.

@@ -40,7 +40,6 @@ dependencies:
   flutter_svg: ^2.5.1
   drift: ^2.35.4
   path: ^1.9.1
-  flutter_inappwebview: 6.2.0-beta.3
   animediabrah_extractors:
     path: packages/extractors
   flutter_tts: ^4.2.5

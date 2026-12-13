@@ -32,32 +32,24 @@ with the app: you bring the links, and the app reads the page you give it.
 
 ## Importing a link
 
-Open the in-app browser, find the page you are allowed to access, then tap
-**Add to library**. The app reads the rendered page first, then falls back to a
-plain HTTP fetch if the page cannot be captured. The preview shows what was
-found and lets you correct the content type (manga, novel, or anime) and whether
-the page is a chapter or a chapter list.
+AnimediaBrah opens web pages in the installed Brave browser on Windows and
+Android. Install Brave separately; the app leaves your system browser setting
+as it is. To import, copy the series or chapter link from Brave and paste it into
+AnimediaBrah (or use **Share → AnimediaBrah** on Android). Select **Add this link
+to library** to fetch the page as HTML without running its scripts. You can
+correct the content type and page mode in the preview.
 
-A series page with no chapter links imports with an empty list and a warning;
-the app no longer invents a "Chapter 1" from cover images. You can change a
+A series page with no chapter links shows a warning and cannot be saved as a
+chapter list. You can change a
 saved title's type later from its details screen, and failed reader loads offer
 **Open in browser** so the original page is still reachable.
 
 Only add pages you have the right to access. The app saves the link and chapter
 list, not the content itself.
 
-The in-app browser restricts top-level navigation to web addresses and denies
-requests for device permissions. On Windows and Android, it blocks website
-file downloads and attempts to open external apps. Saving supported media
-through the library's own download controls still works. On Android it also
-enables WebView Safe Browsing, blocks mixed content and third-party cookies,
-and filters requests to several common advertising and tracking domains.
-Protection varies by platform and does not include Brave Shields filter lists.
-
-If a saved title is missing chapters or episodes, reopen its series page,
-expand the list if the site offers that option, and import it again as a
-**Chapter list**. Series imports and update checks keep previously saved
-chapters. The importer can only add links it can find on the page it reads.
+Series imports and update checks keep previously saved chapters. Chapter lists
+that are only available after JavaScript runs in Brave may be missing from the
+HTML the importer reads.
 
 ## Design
 
@@ -156,9 +148,7 @@ For a portable EXE distribution, zip the entire
 `build/windows/x64/runner/Release/` directory. The DLLs and `data/` folder must
 stay next to the EXE. Leave out any `*.WebView2` browser data directory from
 older builds. A target machine also needs the
-[Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
-and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
-for in-app browsing.
+[Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
 ### Package an x64 MSIX
 
