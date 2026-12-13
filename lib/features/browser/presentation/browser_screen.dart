@@ -11,16 +11,10 @@ import 'widgets/import_preview_sheet.dart';
 
 /// Opens user-selected links in Brave and offers a separate HTTP import.
 class BrowserScreen extends ConsumerStatefulWidget {
-  const BrowserScreen({
-    super.key,
-    this.initialUrl,
-    this.sourceQuery,
-    this.openOnArrival = true,
-  });
+  const BrowserScreen({super.key, this.initialUrl, this.sourceQuery});
 
   final Uri? initialUrl;
   final String? sourceQuery;
-  final bool openOnArrival;
 
   @override
   ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
@@ -29,16 +23,6 @@ class BrowserScreen extends ConsumerStatefulWidget {
 class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   bool _opening = false;
   bool _launchFailed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.openOnArrival && widget.initialUrl != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) _open();
-      });
-    }
-  }
 
   Future<void> _open() async {
     if (_opening) return;
@@ -93,7 +77,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final uri = widget.initialUrl;
     final query = widget.sourceQuery;
     return Scaffold(
-      appBar: AppBar(title: const Text('Web link')),
+      appBar: AppBar(title: const Text('Link options')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),

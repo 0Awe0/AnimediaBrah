@@ -60,7 +60,7 @@ class _AppStartupState extends ConsumerState<AppStartup> {
 
     final shared = _sharedUri;
     if (shared != null) {
-      context.go(browseLocationFor(shared, importOnly: true));
+      context.go(browseLocationFor(shared));
     } else {
       context.go('/home');
     }

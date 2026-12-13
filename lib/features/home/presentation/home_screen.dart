@@ -90,7 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _clipboardUri = null;
       _clipboardText = null;
     });
-    context.push(browseLocationFor(uri, importOnly: true));
+    context.push(browseLocationFor(uri));
   }
 
   void _dismissClipboardLink() {
@@ -119,7 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
 
-    context.push(browseLocationFor(uri, importOnly: true));
+    context.push(browseLocationFor(uri));
   }
 
   void _handleItemTap(BuildContext context, HomeItem item) {

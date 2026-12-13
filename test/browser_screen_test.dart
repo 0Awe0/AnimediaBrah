@@ -71,7 +71,6 @@ void main() {
     WidgetTester tester,
     Uri url, {
     required Future<bool> Function(Uri) launch,
-    bool openOnArrival = true,
   }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1;
@@ -88,7 +87,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
-          home: BrowserScreen(initialUrl: url, openOnArrival: openOnArrival),
+          home: BrowserScreen(initialUrl: url),
         ),
       ),
     );
@@ -103,7 +102,6 @@ void main() {
       Uri.parse('https://example.com/manga/lantern'),
       launch: (_) async =>
           fail('Shared links must not launch Brave automatically'),
-      openOnArrival: false,
     );
 
     expect(find.text('https://example.com/manga/lantern'), findsWidgets);
@@ -138,7 +136,7 @@ void main() {
     expect(find.text('Go back'), findsOneWidget);
   });
 
-  testWidgets('browsing launches Brave and reports a failed handoff', (
+  testWidgets('only tapping Open in Brave launches the browser', (
     tester,
   ) async {
     final uri = Uri.parse('https://example.com/story');
@@ -151,6 +149,10 @@ void main() {
         return false;
       },
     );
+    expect(opened, isEmpty);
+    expect(find.text('Link options'), findsOneWidget);
+    await tester.tap(find.text('Open in Brave'));
+    await tester.pumpAndSettle();
     expect(opened, [uri]);
     expect(find.textContaining('Could not open Brave'), findsOneWidget);
   });

@@ -49,10 +49,10 @@ Uri? webUriFromText(String text) {
   return normalizeWebUri(candidate);
 }
 
-/// Route location for opening a link in Brave or reviewing it for import.
-String browseLocationFor(Uri uri, {bool importOnly = false}) {
+/// Route location for choosing whether to open or import a link.
+String browseLocationFor(Uri uri) {
   return Uri(
     path: '/browse',
-    queryParameters: {'url': uri.toString(), if (importOnly) 'import': '1'},
+    queryParameters: {'url': uri.toString()},
   ).toString();
 }
