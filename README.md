@@ -28,6 +28,7 @@ with the app: you bring the links, and the app reads the page you give it.
 | 3 | Readers and player | `v0.3.0` |
 | 4 | Downloads and library | `v0.4.0` |
 | 5 | Extras and polish | `v1.0.0` |
+| 6 | Page-role detection, rendered imports, type corrections | `v1.1.0` |
 
 ## Importing a link
 
