@@ -30,6 +30,7 @@ class HomeItem {
     this.badge,
     this.downloaded = false,
     this.chapterId,
+    this.libraryId,
   });
 
   final String title;
@@ -40,6 +41,7 @@ class HomeItem {
   final String? badge;
   final bool downloaded;
   final int? chapterId;
+  final int? libraryId;
 }
 
 class FeaturedItem {
@@ -173,6 +175,7 @@ final homeFeedProvider = Provider<AsyncValue<HomeFeed>>((ref) {
       type: HomeContentType.values.byName(item.entry.type.name),
       chapter: chapter.title,
       chapterId: chapter.id,
+      libraryId: item.id,
       colors: contentPalette(item.entry.type, item.entry.title),
       progress: progress,
       badge: badge,

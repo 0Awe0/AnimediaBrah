@@ -12,7 +12,6 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../collections/presentation/widgets/collection_picker_sheet.dart';
 import '../../downloads/presentation/download_providers.dart';
-import '../../shell/presentation/app_shell.dart';
 import '../domain/library_filter.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
@@ -209,11 +208,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     return LibraryCard(
                       key: Key('library-card-${item.id}'),
                       item: item,
-                      onTap:
-                          MediaQuery.sizeOf(context).width >=
-                              AppShell.sidebarBreakpoint
-                          ? () => context.push('/title/${item.id}')
-                          : () => _openItem(item),
+                      onTap: () => context.push('/title/${item.id}'),
                       onMenu: () => _openItemMenu(item),
                     );
                   },

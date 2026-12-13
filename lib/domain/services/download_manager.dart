@@ -92,6 +92,14 @@ class DownloadManager {
     if (existing?.status == DownloadStatus.completed) {
       return existing!;
     }
+    if (existing?.status == DownloadStatus.downloading) {
+      return existing!;
+    }
+    if (existing?.status == DownloadStatus.queued) {
+      unawaited(processQueue());
+      unawaited(_scheduler.requestRun());
+      return existing!;
+    }
 
     late final DownloadTask task;
     if (existing != null) {

@@ -42,7 +42,7 @@ void main() {
 
   test('creates the library, chapter, history, bookmark, download, and '
       'collection tables', () async {
-    expect(db.schemaVersion, 6);
+    expect(db.schemaVersion, 7);
 
     final rows = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -81,6 +81,35 @@ void main() {
     expect(entry!.isFavorite, isTrue);
     expect(await db.libraryOnce(), hasLength(1));
   });
+
+  test(
+    'adds optional chapter thumbnails to an existing version 6 database',
+    () async {
+      await db.close();
+      db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+            CREATE TABLE chapters (
+              id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL,
+              title TEXT NOT NULL, number TEXT, url TEXT,
+              position INTEGER NOT NULL, is_downloaded INTEGER NOT NULL,
+              duration_seconds INTEGER, read_at INTEGER
+            );
+            INSERT INTO chapters (id, library_id, title, position, is_downloaded)
+            VALUES (1, 1, 'Chapter 1', 0, 1);
+            PRAGMA user_version = 6;
+          ''');
+          },
+        ),
+      );
+
+      final chapter = await db.chapterById(1);
+      expect(chapter!.thumbnailUrl, isNull);
+      expect(chapter.title, 'Chapter 1');
+      expect(chapter.isDownloaded, isTrue);
+    },
+  );
 
   test('records update checks and clears the new-chapter badge', () async {
     final libraryId = await addEntry();

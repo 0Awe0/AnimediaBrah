@@ -622,9 +622,13 @@ class GenericHtmlExtractor implements ContentExtractor {
     }
 
     final fullList = _chapters(html_parser.parse(response.body), finalUrl);
-    final byUrl = {
-      for (final chapter in [...chapters, ...fullList]) chapter.url: chapter,
-    };
+    final byUrl = {for (final chapter in chapters) chapter.url: chapter};
+    for (final chapter in fullList) {
+      if (chapter.thumbnailUrl != null ||
+          byUrl[chapter.url]?.thumbnailUrl == null) {
+        byUrl[chapter.url] = chapter;
+      }
+    }
     return _sortChapters(byUrl.values);
   }
 
@@ -681,10 +685,30 @@ class GenericHtmlExtractor implements ContentExtractor {
         return;
       }
 
-      byUrl.putIfAbsent(
-        url.toString(),
-        () => ExtractedChapter(title: label, url: url, number: number),
+      final image = node.querySelector('img');
+      final thumbnail = _resolve(
+        node.attributes['data-thumbnail'] ??
+            (image == null ? null : _imageSource(image)),
+        base,
       );
+      final thumbnailUrl =
+          thumbnail != null &&
+              (thumbnail.scheme == 'http' || thumbnail.scheme == 'https') &&
+              thumbnail.host.isNotEmpty &&
+              !_logoName.hasMatch(thumbnail.path)
+          ? thumbnail
+          : null;
+      final key = url.toString();
+      final existing = byUrl[key];
+      if (existing == null ||
+          (existing.thumbnailUrl == null && thumbnailUrl != null)) {
+        byUrl[key] = ExtractedChapter(
+          title: existing?.title ?? label,
+          url: url,
+          number: existing?.number ?? number,
+          thumbnailUrl: thumbnailUrl,
+        );
+      }
     }
 
     for (final anchor in document.querySelectorAll(

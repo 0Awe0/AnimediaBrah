@@ -11,12 +11,37 @@ import 'package:animediabrah/core/theme/theme_controller.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
+import 'package:animediabrah/domain/entities/download_task.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
+import 'package:animediabrah/domain/services/download_manager.dart';
+import 'package:animediabrah/features/downloads/presentation/download_providers.dart';
 import 'package:animediabrah/features/library/domain/library_item.dart';
 import 'package:animediabrah/features/library/presentation/library_detail_screen.dart';
 import 'package:animediabrah/features/library/presentation/library_providers.dart';
 import 'package:animediabrah/features/library/presentation/library_screen.dart';
 import 'package:animediabrah/features/library/presentation/update_providers.dart';
+
+class _ChapterQueue implements DownloadManager {
+  final chapters = <Chapter>[];
+
+  @override
+  Future<DownloadTask> enqueue({
+    required LibraryEntry entry,
+    required Chapter chapter,
+  }) async {
+    chapters.add(chapter);
+    return DownloadTask(
+      libraryId: entry.id!,
+      chapterId: chapter.id!,
+      entryTitle: entry.title,
+      chapterTitle: chapter.title,
+      type: entry.type,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late AppDatabase db;
@@ -31,13 +56,18 @@ void main() {
         title: 'Sakura Static',
         type: ContentType.manga,
         sourceUrl: 'https://example.com/sakura',
+        coverUrl: 'https://example.com/sakura/cover.jpg',
         category: 'Romance',
         tags: ['school'],
         isFavorite: true,
       ),
     );
     await repository.replaceChapters(mangaId, const [
-      ChapterDraft(title: 'Chapter 1', number: '1'),
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        thumbnailUrl: 'https://example.com/sakura/chapter-1.jpg',
+      ),
       ChapterDraft(title: 'Chapter 2', number: '2'),
     ]);
     final mangaChapters = await repository.chaptersFor(mangaId);
@@ -148,6 +178,89 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect((await repository.findEntry(entry.id!))!.type, ContentType.novel);
+  });
+
+  testWidgets('title details can queue and mark several chapters', (
+    tester,
+  ) async {
+    final entry = (await repository.libraryOnce()).firstWhere(
+      (entry) => entry.type == ContentType.manga,
+    );
+    final libraryId = entry.id!;
+    // The fixture's second chapter is already offline, so queueing both must
+    // send only the first chapter to the download manager.
+    final chapters = await repository.chaptersFor(libraryId);
+    final queue = _ChapterQueue();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          downloadManagerProvider.overrideWithValue(queue),
+          libraryOverviewProvider.overrideWithValue(
+            AsyncData([LibraryItem(entry: entry, chapters: chapters)]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: LibraryDetailScreen(libraryId: libraryId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final (title, image) in [
+      ('Chapter 1', 'https://example.com/sakura/chapter-1.jpg'),
+      ('Chapter 2', 'https://example.com/sakura/cover.jpg'),
+    ]) {
+      final row = find.widgetWithText(ListTile, title);
+      await tester.ensureVisible(row);
+      final artwork = find.descendant(of: row, matching: find.byType(Image));
+      expect(
+        tester.widgetList<Image>(artwork).map((widget) => widget.image),
+        contains(NetworkImage(image)),
+      );
+    }
+
+    Future<void> selectAll() async {
+      await tester.ensureVisible(find.text('Select'));
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+    }
+
+    await selectAll();
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+    expect(queue.chapters.map((chapter) => chapter.id), [chapters.first.id]);
+
+    await selectAll();
+    await tester.tap(find.text('Mark'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as read'));
+    await tester.pumpAndSettle();
+    final finished = await repository.chaptersFor(libraryId);
+    expect(finished.every((chapter) => chapter.readAt != null), isTrue);
+    for (final chapter in finished) {
+      expect(
+        (await repository.historyForChapter(libraryId, chapter.id!))!.completed,
+        isTrue,
+      );
+    }
+
+    await selectAll();
+    await tester.tap(find.text('Mark'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as unread'));
+    await tester.pumpAndSettle();
+    final reset = await repository.chaptersFor(libraryId);
+    expect(reset.every((chapter) => chapter.readAt == null), isTrue);
+    expect(reset.last.isDownloaded, isTrue);
+    expect(
+      await repository.historyForChapter(libraryId, reset.first.id!),
+      isNull,
+    );
   });
 
   testWidgets('adult titles are hidden unless the profile opts in', (

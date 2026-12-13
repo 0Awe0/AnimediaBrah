@@ -7,6 +7,7 @@ class Chapter {
     required this.position,
     this.number,
     this.url,
+    this.thumbnailUrl,
     this.isDownloaded = false,
     this.durationSeconds,
     this.readAt,
@@ -18,6 +19,7 @@ class Chapter {
   final int position;
   final String? number;
   final String? url;
+  final String? thumbnailUrl;
   final bool isDownloaded;
   final int? durationSeconds;
   final DateTime? readAt;
@@ -31,11 +33,13 @@ class ChapterDraft {
     required this.title,
     this.number,
     this.url,
+    this.thumbnailUrl,
     this.durationSeconds,
   });
 
   final String title;
   final String? number;
   final String? url;
+  final String? thumbnailUrl;
   final int? durationSeconds;
 }

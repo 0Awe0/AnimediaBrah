@@ -42,6 +42,7 @@ class Chapters extends Table {
   TextColumn get title => text()();
   TextColumn get number => text().nullable()();
   TextColumn get url => text().nullable()();
+  TextColumn get thumbnailUrl => text().nullable()();
   IntColumn get position => integer()();
   BoolColumn get isDownloaded => boolean().withDefault(const Constant(false))();
   IntColumn get durationSeconds => integer().nullable()();
@@ -197,7 +198,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -237,6 +238,9 @@ class AppDatabase extends _$AppDatabase {
             ''');
           }
         });
+      }
+      if (from < 7) {
+        await migrator.addColumn(chapters, chapters.thumbnailUrl);
       }
     },
     beforeOpen: (details) async {
@@ -361,6 +365,7 @@ class AppDatabase extends _$AppDatabase {
               title: row.title,
               number: row.number,
               url: row.url,
+              thumbnailUrl: row.thumbnailUrl,
               durationSeconds: row.durationSeconds,
             ),
             target: [chapters.libraryId, chapters.position],
@@ -452,6 +457,37 @@ class AppDatabase extends _$AppDatabase {
       }
     });
   }
+
+  Future<void> setChaptersCompleted(
+    int libraryId,
+    Set<int> chapterIds, {
+    required bool completed,
+  }) => transaction(() async {
+    final selected = (await chaptersFor(libraryId))
+        .where((chapter) => chapterIds.contains(chapter.id));
+    for (final chapter in selected) {
+      if (completed && chapter.readAt == null) {
+        await recordProgress(
+          libraryId: libraryId,
+          chapterId: chapter.id,
+          progress: 1,
+          completed: true,
+        );
+      } else if (!completed) {
+        await (delete(historyEntries)..where(
+              (row) =>
+                  row.libraryId.equals(libraryId) &
+                  row.chapterId.equals(chapter.id) &
+                  row.completed,
+            ))
+            .go();
+        if (chapter.readAt != null) {
+          await (update(chapters)..where((row) => row.id.equals(chapter.id)))
+              .write(const ChaptersCompanion(readAt: Value(null)));
+        }
+      }
+    }
+  });
 
   Stream<List<ContinueRecord>> watchContinue() {
     final query = select(historyEntries).join([

@@ -46,7 +46,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       builder: (context) => ImportPreviewSheet(url: widget.initialUrl!),
     );
     if (!mounted || result == null) return;
-    final chapterId = result.firstChapterId;
+    final titleId = result.entry.id;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -54,11 +54,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               ? 'Updated "${result.entry.title}"'
               : 'Added "${result.entry.title}" to your library',
         ),
-        action: chapterId == null
+        action: titleId == null
             ? null
             : SnackBarAction(
-                label: 'Open',
-                onPressed: () => context.push('/read/$chapterId'),
+                label: 'View title',
+                onPressed: () => context.push('/title/$titleId'),
               ),
       ),
     );

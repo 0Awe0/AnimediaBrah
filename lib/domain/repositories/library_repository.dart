@@ -61,6 +61,12 @@ abstract interface class LibraryRepository {
 
   Future<void> setChapterDownloaded(int chapterId, bool downloaded);
 
+  Future<void> setChaptersCompleted(
+    int libraryId,
+    Set<int> chapterIds, {
+    required bool completed,
+  });
+
   Future<void> saveProgress({
     required int libraryId,
     required int chapterId,

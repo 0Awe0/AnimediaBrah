@@ -56,6 +56,7 @@ List<ChapterDraft> _fromLinks(ExtractedPage page) {
         title: chapter.title,
         number: chapter.number,
         url: chapter.url.toString(),
+        thumbnailUrl: chapter.thumbnailUrl?.toString(),
         durationSeconds: chapter.durationSeconds,
       ),
   ];

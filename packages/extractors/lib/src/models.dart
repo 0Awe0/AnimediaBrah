@@ -8,12 +8,14 @@ class ExtractedChapter {
     required this.url,
     this.number,
     this.durationSeconds,
+    this.thumbnailUrl,
   });
 
   final String title;
   final Uri url;
   final String? number;
   final int? durationSeconds;
+  final Uri? thumbnailUrl;
 }
 
 /// A directly playable video found on a page.

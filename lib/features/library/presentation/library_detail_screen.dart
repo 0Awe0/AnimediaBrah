@@ -10,6 +10,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/content_type.dart';
+import '../../../domain/entities/download_task.dart';
+import '../../downloads/presentation/download_providers.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
 import 'widgets/library_card.dart';
@@ -248,7 +250,9 @@ class _TitleSummary extends StatelessWidget {
   }
 }
 
-class _ChapterList extends StatelessWidget {
+enum _ChapterAction { download, finish, reset }
+
+class _ChapterList extends ConsumerStatefulWidget {
   const _ChapterList({required this.item, required this.onOpen, this.header});
 
   final LibraryItem item;
@@ -256,20 +260,156 @@ class _ChapterList extends StatelessWidget {
   final Widget? header;
 
   @override
+  ConsumerState<_ChapterList> createState() => _ChapterListState();
+}
+
+class _ChapterListState extends ConsumerState<_ChapterList> {
+  final _selectedIds = <int>{};
+  bool _selecting = false;
+  bool _busy = false;
+  String? _message;
+
+  void _toggle(int id) => setState(() {
+    _selecting = true;
+    _message = null;
+    if (!_selectedIds.add(id)) _selectedIds.remove(id);
+  });
+
+  void _clearSelection() {
+    _selectedIds.clear();
+    _selecting = false;
+  }
+
+  String _markLabel(_ChapterAction action) {
+    final video = widget.item.entry.type.isVideo;
+    return switch (action) {
+      _ChapterAction.download => 'Download',
+      _ChapterAction.finish => video ? 'Mark as watched' : 'Mark as read',
+      _ChapterAction.reset => video ? 'Mark as unwatched' : 'Mark as unread',
+    };
+  }
+
+  Future<void> _apply(_ChapterAction action, List<Chapter> chapters) async {
+    if (_busy || chapters.isEmpty) return;
+    final entry = widget.item.entry;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    String message;
+    var clearSelection = true;
+    try {
+      if (action == _ChapterAction.download) {
+        final manager = ref.read(downloadManagerProvider);
+        var queued = 0;
+        var failed = 0;
+        var alreadySaved = 0;
+        String? firstError;
+        for (final chapter in chapters) {
+          if (chapter.isDownloaded) {
+            alreadySaved++;
+            continue;
+          }
+          try {
+            final task = await manager.enqueue(entry: entry, chapter: chapter);
+            if (task.status == DownloadStatus.completed) {
+              alreadySaved++;
+            } else {
+              queued++;
+            }
+          } on DownloadException catch (error) {
+            firstError ??= error.message;
+            failed++;
+          } catch (_) {
+            failed++;
+          }
+        }
+        clearSelection = failed == 0;
+        message = queued == 0 && failed > 0
+            ? firstError ?? "Couldn't queue the selected downloads."
+            : [
+                if (queued > 0) '$queued in the download queue.',
+                if (alreadySaved > 0) '$alreadySaved already saved offline.',
+                if (failed > 0) '$failed could not be queued.',
+              ].join(' ');
+      } else {
+        final completed = action == _ChapterAction.finish;
+        await ref
+            .read(libraryRepositoryProvider)
+            .setChaptersCompleted(
+              widget.item.id,
+              chapters.map((chapter) => chapter.id).nonNulls.toSet(),
+              completed: completed,
+            );
+        final label = _markLabel(action).replaceFirst('Mark as ', '');
+        message = 'Marked ${chapters.length} as $label.';
+      }
+    } catch (_) {
+      clearSelection = false;
+      message = "Couldn't update the selected chapters. Try again.";
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (clearSelection) _clearSelection();
+      _message = message;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final video = item.entry.type.isVideo;
-    return CustomScrollView(
+    final selected = [
+      for (final chapter in item.chapters)
+        if (_selectedIds.contains(chapter.id)) chapter,
+    ];
+    final list = CustomScrollView(
       slivers: [
-        if (header != null) SliverToBoxAdapter(child: header),
+        if (widget.header != null) SliverToBoxAdapter(child: widget.header),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Semantics(
-              header: true,
-              child: Text(
-                video ? 'Episodes' : 'Chapters',
-                style: context.textTheme.titleLarge,
-              ),
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    video ? 'Episodes' : 'Chapters',
+                    style: context.textTheme.titleLarge,
+                  ),
+                ),
+                if (item.chapters.isNotEmpty)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            if (_selecting) {
+                              _clearSelection();
+                            } else {
+                              _selecting = true;
+                              _message = null;
+                            }
+                          }),
+                    child: Text(_selecting ? 'Done' : 'Select'),
+                  ),
+                if (_selecting)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _selectedIds.addAll(
+                              item.chapters
+                                  .map((chapter) => chapter.id)
+                                  .nonNulls,
+                            );
+                          }),
+                    child: const Text('Select all'),
+                  ),
+              ],
             ),
           ),
         ),
@@ -282,23 +422,174 @@ class _ChapterList extends StatelessWidget {
             itemCount: item.chapters.length,
             itemBuilder: (context, index) {
               final chapter = item.chapters[index];
+              final id = chapter.id;
+              final selected = _selectedIds.contains(id);
+              final markAction = chapter.readAt == null
+                  ? _ChapterAction.finish
+                  : _ChapterAction.reset;
               return ListTile(
-                leading: Icon(video ? AppIcons.playCircle : AppIcons.bookOpen),
+                selected: selected,
+                leading: _ChapterArtwork(
+                  thumbnail: chapter.thumbnailUrl,
+                  cover: item.entry.coverUrl,
+                  icon: video ? AppIcons.playCircle : AppIcons.bookOpen,
+                ),
                 title: Text(chapter.title),
-                subtitle: chapter.readAt == null
-                    ? null
-                    : const Text('Finished'),
-                trailing: chapter.isDownloaded
-                    ? const Tooltip(
-                        message: 'Saved for offline',
-                        child: Icon(AppIcons.download),
+                subtitle: chapter.readAt != null || chapter.isDownloaded
+                    ? Text(
+                        [
+                          if (chapter.readAt != null)
+                            video ? 'Watched' : 'Read',
+                          if (chapter.isDownloaded) 'Saved offline',
+                        ].join(' · '),
                       )
                     : null,
-                onTap: () => onOpen(chapter),
+                trailing: _selecting
+                    ? Checkbox(
+                        value: selected,
+                        semanticLabel: 'Select ${chapter.title}',
+                        onChanged: _busy || id == null
+                            ? null
+                            : (_) => _toggle(id),
+                      )
+                    : PopupMenuButton<_ChapterAction>(
+                        tooltip: 'Actions for ${chapter.title}',
+                        enabled: !_busy && id != null,
+                        onSelected: (action) => _apply(action, [chapter]),
+                        itemBuilder: (context) => [
+                          if (!chapter.isDownloaded)
+                            const PopupMenuItem(
+                              value: _ChapterAction.download,
+                              child: Text('Download'),
+                            ),
+                          PopupMenuItem(
+                            value: markAction,
+                            child: Text(_markLabel(markAction)),
+                          ),
+                        ],
+                      ),
+                onTap: _busy || id == null
+                    ? null
+                    : _selecting
+                    ? () => _toggle(id)
+                    : () => widget.onOpen(chapter),
+                onLongPress: _busy || id == null ? null : () => _toggle(id),
               );
             },
           ),
       ],
+    );
+    return Column(
+      children: [
+        Expanded(child: list),
+        if (_selecting || _message != null) ...[
+          const Divider(height: 1),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_message case final message?)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(message),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Dismiss chapter update',
+                        onPressed: () => setState(() => _message = null),
+                        icon: const Icon(AppIcons.close),
+                      ),
+                    ],
+                  ),
+                if (_selecting)
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('${selected.length} selected'),
+                      FilledButton.icon(
+                        onPressed: _busy || selected.isEmpty
+                            ? null
+                            : () => _apply(_ChapterAction.download, selected),
+                        icon: const Icon(AppIcons.download),
+                        label: const Text('Download'),
+                      ),
+                      PopupMenuButton<_ChapterAction>(
+                        tooltip: 'Mark selected',
+                        enabled: !_busy && selected.isNotEmpty,
+                        onSelected: (action) => _apply(action, selected),
+                        itemBuilder: (context) => [
+                          for (final action in [
+                            _ChapterAction.finish,
+                            _ChapterAction.reset,
+                          ])
+                            PopupMenuItem(
+                              value: action,
+                              child: Text(_markLabel(action)),
+                            ),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Text(
+                            'Mark',
+                            style: context.textTheme.labelLarge?.copyWith(
+                              color: _busy || selected.isEmpty
+                                  ? context.colors.textSecondary
+                                  : context.colors.accentText,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ChapterArtwork extends StatelessWidget {
+  const _ChapterArtwork({this.thumbnail, this.cover, required this.icon});
+
+  final String? thumbnail;
+  final String? cover;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Icon(icon);
+    final coverUrl = cover == null || cover!.trim().isEmpty ? null : cover;
+    final thumbnailUrl = thumbnail == null || thumbnail!.trim().isEmpty
+        ? null
+        : thumbnail;
+    final coverImage = coverUrl == null
+        ? placeholder
+        : Image.network(
+            coverUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder,
+          );
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.xs),
+        child: thumbnailUrl == null || thumbnailUrl == coverUrl
+            ? coverImage
+            : Image.network(
+                thumbnailUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => coverImage,
+              ),
+      ),
     );
   }
 }

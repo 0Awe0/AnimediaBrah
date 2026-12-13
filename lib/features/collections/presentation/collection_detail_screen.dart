@@ -145,16 +145,7 @@ class _CollectionGrid extends ConsumerWidget {
   }
 
   void _open(BuildContext context, LibraryItem item) {
-    final chapterId = item.resumeChapter?.id;
-    if (chapterId == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('This title has no chapters yet.')),
-        );
-      return;
-    }
-    context.push('/read/$chapterId');
+    context.push('/title/${item.id}');
   }
 
   Future<void> _openMenu(

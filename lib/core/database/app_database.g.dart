@@ -967,6 +967,17 @@ class $ChaptersTable extends Chapters
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _thumbnailUrlMeta = const VerificationMeta(
+    'thumbnailUrl',
+  );
+  @override
+  late final GeneratedColumn<String> thumbnailUrl = GeneratedColumn<String>(
+    'thumbnail_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _positionMeta = const VerificationMeta(
     'position',
   );
@@ -1020,6 +1031,7 @@ class $ChaptersTable extends Chapters
     title,
     number,
     url,
+    thumbnailUrl,
     position,
     isDownloaded,
     durationSeconds,
@@ -1066,6 +1078,15 @@ class $ChaptersTable extends Chapters
       context.handle(
         _urlMeta,
         url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    }
+    if (data.containsKey('thumbnail_url')) {
+      context.handle(
+        _thumbnailUrlMeta,
+        thumbnailUrl.isAcceptableOrUnknown(
+          data['thumbnail_url']!,
+          _thumbnailUrlMeta,
+        ),
       );
     }
     if (data.containsKey('position')) {
@@ -1133,6 +1154,10 @@ class $ChaptersTable extends Chapters
         DriftSqlType.string,
         data['${effectivePrefix}url'],
       ),
+      thumbnailUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thumbnail_url'],
+      ),
       position: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}position'],
@@ -1164,6 +1189,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
   final String title;
   final String? number;
   final String? url;
+  final String? thumbnailUrl;
   final int position;
   final bool isDownloaded;
   final int? durationSeconds;
@@ -1174,6 +1200,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
     required this.title,
     this.number,
     this.url,
+    this.thumbnailUrl,
     required this.position,
     required this.isDownloaded,
     this.durationSeconds,
@@ -1190,6 +1217,9 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
     }
     if (!nullToAbsent || url != null) {
       map['url'] = Variable<String>(url);
+    }
+    if (!nullToAbsent || thumbnailUrl != null) {
+      map['thumbnail_url'] = Variable<String>(thumbnailUrl);
     }
     map['position'] = Variable<int>(position);
     map['is_downloaded'] = Variable<bool>(isDownloaded);
@@ -1211,6 +1241,9 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
           ? const Value.absent()
           : Value(number),
       url: url == null && nullToAbsent ? const Value.absent() : Value(url),
+      thumbnailUrl: thumbnailUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thumbnailUrl),
       position: Value(position),
       isDownloaded: Value(isDownloaded),
       durationSeconds: durationSeconds == null && nullToAbsent
@@ -1233,6 +1266,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
       title: serializer.fromJson<String>(json['title']),
       number: serializer.fromJson<String?>(json['number']),
       url: serializer.fromJson<String?>(json['url']),
+      thumbnailUrl: serializer.fromJson<String?>(json['thumbnailUrl']),
       position: serializer.fromJson<int>(json['position']),
       isDownloaded: serializer.fromJson<bool>(json['isDownloaded']),
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
@@ -1248,6 +1282,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
       'title': serializer.toJson<String>(title),
       'number': serializer.toJson<String?>(number),
       'url': serializer.toJson<String?>(url),
+      'thumbnailUrl': serializer.toJson<String?>(thumbnailUrl),
       'position': serializer.toJson<int>(position),
       'isDownloaded': serializer.toJson<bool>(isDownloaded),
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
@@ -1261,6 +1296,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
     String? title,
     Value<String?> number = const Value.absent(),
     Value<String?> url = const Value.absent(),
+    Value<String?> thumbnailUrl = const Value.absent(),
     int? position,
     bool? isDownloaded,
     Value<int?> durationSeconds = const Value.absent(),
@@ -1271,6 +1307,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
     title: title ?? this.title,
     number: number.present ? number.value : this.number,
     url: url.present ? url.value : this.url,
+    thumbnailUrl: thumbnailUrl.present ? thumbnailUrl.value : this.thumbnailUrl,
     position: position ?? this.position,
     isDownloaded: isDownloaded ?? this.isDownloaded,
     durationSeconds: durationSeconds.present
@@ -1285,6 +1322,9 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
       title: data.title.present ? data.title.value : this.title,
       number: data.number.present ? data.number.value : this.number,
       url: data.url.present ? data.url.value : this.url,
+      thumbnailUrl: data.thumbnailUrl.present
+          ? data.thumbnailUrl.value
+          : this.thumbnailUrl,
       position: data.position.present ? data.position.value : this.position,
       isDownloaded: data.isDownloaded.present
           ? data.isDownloaded.value
@@ -1304,6 +1344,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
           ..write('title: $title, ')
           ..write('number: $number, ')
           ..write('url: $url, ')
+          ..write('thumbnailUrl: $thumbnailUrl, ')
           ..write('position: $position, ')
           ..write('isDownloaded: $isDownloaded, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -1319,6 +1360,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
     title,
     number,
     url,
+    thumbnailUrl,
     position,
     isDownloaded,
     durationSeconds,
@@ -1333,6 +1375,7 @@ class ChapterRow extends DataClass implements Insertable<ChapterRow> {
           other.title == this.title &&
           other.number == this.number &&
           other.url == this.url &&
+          other.thumbnailUrl == this.thumbnailUrl &&
           other.position == this.position &&
           other.isDownloaded == this.isDownloaded &&
           other.durationSeconds == this.durationSeconds &&
@@ -1345,6 +1388,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
   final Value<String> title;
   final Value<String?> number;
   final Value<String?> url;
+  final Value<String?> thumbnailUrl;
   final Value<int> position;
   final Value<bool> isDownloaded;
   final Value<int?> durationSeconds;
@@ -1355,6 +1399,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
     this.title = const Value.absent(),
     this.number = const Value.absent(),
     this.url = const Value.absent(),
+    this.thumbnailUrl = const Value.absent(),
     this.position = const Value.absent(),
     this.isDownloaded = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -1366,6 +1411,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
     required String title,
     this.number = const Value.absent(),
     this.url = const Value.absent(),
+    this.thumbnailUrl = const Value.absent(),
     required int position,
     this.isDownloaded = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -1379,6 +1425,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
     Expression<String>? title,
     Expression<String>? number,
     Expression<String>? url,
+    Expression<String>? thumbnailUrl,
     Expression<int>? position,
     Expression<bool>? isDownloaded,
     Expression<int>? durationSeconds,
@@ -1390,6 +1437,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
       if (title != null) 'title': title,
       if (number != null) 'number': number,
       if (url != null) 'url': url,
+      if (thumbnailUrl != null) 'thumbnail_url': thumbnailUrl,
       if (position != null) 'position': position,
       if (isDownloaded != null) 'is_downloaded': isDownloaded,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
@@ -1403,6 +1451,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
     Value<String>? title,
     Value<String?>? number,
     Value<String?>? url,
+    Value<String?>? thumbnailUrl,
     Value<int>? position,
     Value<bool>? isDownloaded,
     Value<int?>? durationSeconds,
@@ -1414,6 +1463,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
       title: title ?? this.title,
       number: number ?? this.number,
       url: url ?? this.url,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       position: position ?? this.position,
       isDownloaded: isDownloaded ?? this.isDownloaded,
       durationSeconds: durationSeconds ?? this.durationSeconds,
@@ -1439,6 +1489,9 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
     if (url.present) {
       map['url'] = Variable<String>(url.value);
     }
+    if (thumbnailUrl.present) {
+      map['thumbnail_url'] = Variable<String>(thumbnailUrl.value);
+    }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
@@ -1462,6 +1515,7 @@ class ChaptersCompanion extends UpdateCompanion<ChapterRow> {
           ..write('title: $title, ')
           ..write('number: $number, ')
           ..write('url: $url, ')
+          ..write('thumbnailUrl: $thumbnailUrl, ')
           ..write('position: $position, ')
           ..write('isDownloaded: $isDownloaded, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -5332,6 +5386,7 @@ typedef $$ChaptersTableCreateCompanionBuilder = ChaptersCompanion Function({
   required String title,
   Value<String?> number,
   Value<String?> url,
+  Value<String?> thumbnailUrl,
   required int position,
   Value<bool> isDownloaded,
   Value<int?> durationSeconds,
@@ -5343,6 +5398,7 @@ typedef $$ChaptersTableUpdateCompanionBuilder = ChaptersCompanion Function({
   Value<String> title,
   Value<String?> number,
   Value<String?> url,
+  Value<String?> thumbnailUrl,
   Value<int> position,
   Value<bool> isDownloaded,
   Value<int?> durationSeconds,
@@ -5470,6 +5526,11 @@ class $$ChaptersTableFilterComposer
 
   ColumnFilters<String> get url => $composableBuilder(
     column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5646,6 +5707,11 @@ class $$ChaptersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get position => $composableBuilder(
     column: $table.position,
     builder: (column) => ColumnOrderings(column),
@@ -5710,6 +5776,11 @@ class $$ChaptersTableAnnotationComposer
 
   GeneratedColumn<String> get url =>
       $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<String> get thumbnailUrl => $composableBuilder(
+    column: $table.thumbnailUrl,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
@@ -5890,6 +5961,7 @@ class $$ChaptersTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String?> number = const Value.absent(),
                 Value<String?> url = const Value.absent(),
+                Value<String?> thumbnailUrl = const Value.absent(),
                 Value<int> position = const Value.absent(),
                 Value<bool> isDownloaded = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
@@ -5900,6 +5972,7 @@ class $$ChaptersTableTableManager
                 title: title,
                 number: number,
                 url: url,
+                thumbnailUrl: thumbnailUrl,
                 position: position,
                 isDownloaded: isDownloaded,
                 durationSeconds: durationSeconds,
@@ -5912,6 +5985,7 @@ class $$ChaptersTableTableManager
                 required String title,
                 Value<String?> number = const Value.absent(),
                 Value<String?> url = const Value.absent(),
+                Value<String?> thumbnailUrl = const Value.absent(),
                 required int position,
                 Value<bool> isDownloaded = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
@@ -5922,6 +5996,7 @@ class $$ChaptersTableTableManager
                 title: title,
                 number: number,
                 url: url,
+                thumbnailUrl: thumbnailUrl,
                 position: position,
                 isDownloaded: isDownloaded,
                 durationSeconds: durationSeconds,

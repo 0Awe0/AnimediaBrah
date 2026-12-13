@@ -123,8 +123,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _handleItemTap(BuildContext context, HomeItem item) {
-    if (item.chapterId case final chapterId?) {
-      context.push('/read/$chapterId');
+    if (item.libraryId case final libraryId?) {
+      context.push('/title/$libraryId');
       return;
     }
     final verb = item.type == HomeContentType.anime ? 'watching' : 'reading';

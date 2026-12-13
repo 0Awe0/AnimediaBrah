@@ -156,6 +156,7 @@ class DriftLibraryRepository implements LibraryRepository {
           position: position,
           number: Value(chapters[position].number),
           url: Value(chapters[position].url),
+          thumbnailUrl: Value(chapters[position].thumbnailUrl),
           durationSeconds: Value(chapters[position].durationSeconds),
         ),
     ];
@@ -173,7 +174,10 @@ class DriftLibraryRepository implements LibraryRepository {
         .map((chapter) => chapter.url)
         .nonNulls
         .toSet();
-    final knownUrls = existing.map((chapter) => chapter.url).nonNulls.toSet();
+    final knownByUrl = {
+      for (final chapter in existing)
+        if (chapter.url != null) chapter.url!: chapter,
+    };
     final movedChapters = <(String?, String), ChapterRow>{};
     for (final chapter in existing) {
       if (!incomingUrls.contains(chapter.url)) {
@@ -186,15 +190,37 @@ class DriftLibraryRepository implements LibraryRepository {
     var position = existing.isEmpty ? 0 : existing.last.position + 1;
     for (final draft in chapters) {
       final url = draft.url;
-      if (url != null && knownUrls.contains(url)) continue;
+      final known = knownByUrl[url];
+      final thumbnail = draft.thumbnailUrl;
+      if (known != null) {
+        if (thumbnail != null && thumbnail != known.thumbnailUrl) {
+          await (_db.update(_db.chapters)
+                ..where((row) => row.id.equals(known.id)))
+              .write(ChaptersCompanion(thumbnailUrl: Value(thumbnail)));
+          knownByUrl[url!] = known.copyWith(thumbnailUrl: Value(thumbnail));
+        }
+        continue;
+      }
       final key = (draft.number, draft.title.trim().toLowerCase());
       final moved = movedChapters.remove(key);
       if (moved != null) {
-        if (url != null) {
-          await (_db.update(_db.chapters)
-                ..where((row) => row.id.equals(moved.id)))
-              .write(ChaptersCompanion(url: Value(url)));
-          knownUrls.add(url);
+        if (url != null || thumbnail != null) {
+          await (_db.update(
+            _db.chapters,
+          )..where((row) => row.id.equals(moved.id))).write(
+            ChaptersCompanion(
+              url: url == null ? const Value.absent() : Value(url),
+              thumbnailUrl: thumbnail == null
+                  ? const Value.absent()
+                  : Value(thumbnail),
+            ),
+          );
+          if (url != null) {
+            knownByUrl[url] = moved.copyWith(
+              url: Value(url),
+              thumbnailUrl: Value(thumbnail ?? moved.thumbnailUrl),
+            );
+          }
         }
         continue;
       }
@@ -208,11 +234,12 @@ class DriftLibraryRepository implements LibraryRepository {
               position: position++,
               number: Value(draft.number),
               url: Value(url),
+              thumbnailUrl: Value(thumbnail),
               durationSeconds: Value(draft.durationSeconds),
             ),
           );
       if (url != null) {
-        knownUrls.add(url);
+        knownByUrl[url] = row;
       } else {
         movedChapters[key] = row;
       }
@@ -224,6 +251,13 @@ class DriftLibraryRepository implements LibraryRepository {
   @override
   Future<void> setChapterDownloaded(int chapterId, bool downloaded) =>
       _db.setChapterDownloaded(chapterId, downloaded);
+
+  @override
+  Future<void> setChaptersCompleted(
+    int libraryId,
+    Set<int> chapterIds, {
+    required bool completed,
+  }) => _db.setChaptersCompleted(libraryId, chapterIds, completed: completed);
 
   @override
   Future<void> saveProgress({
@@ -345,6 +379,7 @@ class DriftLibraryRepository implements LibraryRepository {
       isDownloaded: row.isDownloaded,
       durationSeconds: row.durationSeconds,
       readAt: row.readAt,
+      thumbnailUrl: row.thumbnailUrl,
     );
   }
 

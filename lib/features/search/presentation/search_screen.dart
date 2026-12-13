@@ -257,17 +257,7 @@ class _SearchResultsView extends StatelessWidget {
   }
 
   void _openTitle(BuildContext context, LibraryItem item) {
-    final chapter = item.resumeChapter;
-    final chapterId = chapter?.id;
-    if (chapterId == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('This title has no chapters yet.')),
-        );
-      return;
-    }
-    context.push('/read/$chapterId');
+    context.push('/title/${item.id}');
   }
 }
 

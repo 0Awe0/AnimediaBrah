@@ -65,7 +65,7 @@ final _html =
 </head>
 <body>
   <nav>
-    <a href="/story/chapter-2">Chapter 2</a>
+    <a href="/story/chapter-2"><img data-src="/chapters/second.webp">Chapter 2</a>
     <a href="/story/chapter-1">Chapter 1</a>
     <a href="/about">About</a>
   </nav>
@@ -189,6 +189,11 @@ void main() {
         'Chapter 2',
       ]);
       expect(page.chapters.first.number, '1');
+      expect(page.chapters.first.thumbnailUrl, isNull);
+      expect(
+        page.chapters.last.thumbnailUrl,
+        page.url.resolve('/chapters/second.webp'),
+      );
       expect(
         page.chapters.first.url,
         Uri.parse('https://example.com/story/chapter-1'),
