@@ -5,15 +5,20 @@ import '../../../../app/providers.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../domain/entities/content_type.dart';
+import '../../../../domain/services/browser_page_snapshot.dart';
+import '../../../../domain/services/import_page_mode.dart';
 import '../../../../domain/services/link_import_service.dart';
 
 /// Bottom sheet that reads [url], shows what was detected, and saves it.
 ///
 /// Pops with a [LinkImportResult] when the user confirms.
 class ImportPreviewSheet extends ConsumerStatefulWidget {
-  const ImportPreviewSheet({super.key, required this.url});
+  const ImportPreviewSheet({super.key, required this.url, this.snapshot});
 
   final Uri url;
+
+  /// A capture of the page open in the browser, when one was available.
+  final BrowserPageSnapshot? snapshot;
 
   @override
   ConsumerState<ImportPreviewSheet> createState() => _ImportPreviewSheetState();
@@ -23,6 +28,8 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
   LinkImportPreview? _preview;
   Object? _loadError;
   String? _saveError;
+  ContentType? _selectedType;
+  ImportPageMode _mode = ImportPageMode.auto;
   bool _loading = true;
   bool _saving = false;
 
@@ -37,17 +44,20 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
       _loading = true;
       _loadError = null;
       _saveError = null;
+      _selectedType = null;
+      _mode = ImportPageMode.auto;
     });
 
     try {
       final preview = await ref
           .read(linkImportServiceProvider)
-          .prepare(widget.url);
+          .prepare(widget.url, snapshot: widget.snapshot);
       if (!mounted) {
         return;
       }
       setState(() {
         _preview = preview;
+        _selectedType = preview.type;
         _loading = false;
       });
     } catch (error) {
@@ -63,7 +73,11 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
 
   Future<void> _commit() async {
     final preview = _preview;
-    if (preview == null || _saving) {
+    final type = _selectedType;
+    if (preview == null || type == null || _saving) {
+      return;
+    }
+    if (!preview.canCommit(type, _mode)) {
       return;
     }
 
@@ -73,7 +87,9 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
     });
 
     try {
-      final result = await ref.read(linkImportServiceProvider).commit(preview);
+      final result = await ref
+          .read(linkImportServiceProvider)
+          .commit(preview, type: type, mode: _mode);
       if (!mounted) {
         return;
       }
@@ -101,6 +117,12 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final preview = _preview;
+    final selectedType = _selectedType ?? preview?.type;
+    final canCommit =
+        preview != null &&
+        selectedType != null &&
+        preview.canCommit(selectedType, _mode);
 
     return SafeArea(
       top: false,
@@ -153,7 +175,17 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
                   onCancel: () => Navigator.of(context).maybePop(),
                 ),
               if (!_loading && _loadError == null && _preview != null) ...[
-                _PreviewBody(preview: _preview!),
+                _PreviewBody(
+                  preview: _preview!,
+                  selectedType: selectedType ?? _preview!.type,
+                  mode: _mode,
+                  onTypeChanged: (type) {
+                    setState(() => _selectedType = type);
+                  },
+                  onModeChanged: (mode) {
+                    setState(() => _mode = mode);
+                  },
+                ),
                 if (_saveError != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -175,7 +207,7 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: _saving ? null : _commit,
+                        onPressed: _saving || !canCommit ? null : _commit,
                         icon: _saving
                             ? const SizedBox(
                                 width: 18,
@@ -186,7 +218,9 @@ class _ImportPreviewSheetState extends ConsumerState<ImportPreviewSheet> {
                               )
                             : const Icon(AppIcons.plus, size: 18),
                         label: Text(
-                          _preview!.isUpdate
+                          !canCommit
+                              ? 'Nothing to add'
+                              : _preview!.isUpdate
                               ? 'Update library'
                               : 'Add to library',
                         ),
@@ -283,14 +317,27 @@ class _ErrorBody extends StatelessWidget {
 }
 
 class _PreviewBody extends StatelessWidget {
-  const _PreviewBody({required this.preview});
+  const _PreviewBody({
+    required this.preview,
+    required this.selectedType,
+    required this.mode,
+    required this.onTypeChanged,
+    required this.onModeChanged,
+  });
 
   final LinkImportPreview preview;
+  final ContentType selectedType;
+  final ImportPageMode mode;
+  final ValueChanged<ContentType> onTypeChanged;
+  final ValueChanged<ImportPageMode> onModeChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final detection = preview.detection;
+    final chapters = preview.chaptersFor(mode);
+    final warnings = preview.warningsFor(selectedType, mode);
+    final resolvedMode = preview.resolvedMode(mode);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,11 +358,32 @@ class _PreviewBody extends StatelessWidget {
                     style: context.textTheme.titleLarge,
                   ),
                   const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Add as',
+                    style: context.textTheme.labelMedium?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
                   Wrap(
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: [
-                      _TypeChip(type: preview.type),
+                      for (final type in ContentType.values)
+                        ChoiceChip(
+                          key: ValueKey('import-type-${type.name}'),
+                          selected: selectedType == type,
+                          onSelected: (_) => onTypeChanged(type),
+                          avatar: Icon(
+                            _typeIcon(type),
+                            size: 15,
+                            color: selectedType == type
+                                ? colors.accentText
+                                : colors.textSecondary,
+                          ),
+                          label: Text(type.label),
+                          visualDensity: VisualDensity.compact,
+                        ),
                       if (preview.isUpdate)
                         Chip(
                           avatar: Icon(
@@ -332,8 +400,8 @@ class _PreviewBody extends StatelessWidget {
                   Text(
                     [
                       preview.siteName,
-                      '${preview.chapterCount} '
-                          '${preview.chapterCount == 1 ? 'chapter' : 'chapters'}',
+                      '${chapters.length} '
+                          '${chapters.length == 1 ? 'chapter' : 'chapters'}',
                       if (preview.author != null) preview.author!,
                     ].join(' · '),
                     style: context.textTheme.bodySmall?.copyWith(
@@ -346,6 +414,51 @@ class _PreviewBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (preview.hasModeChoice) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.surfaceMuted,
+              borderRadius: AppRadii.cardRadius,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This page is',
+                  style: context.textTheme.labelMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final option in ImportPageMode.values)
+                      ChoiceChip(
+                        key: ValueKey('import-mode-${option.name}'),
+                        selected: mode == option,
+                        onSelected: (_) => onModeChanged(option),
+                        label: Text(option.label),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                if (mode == ImportPageMode.auto) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Auto chose: ${resolvedMode.label.toLowerCase()}.',
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
@@ -379,11 +492,20 @@ class _PreviewBody extends StatelessWidget {
                   ),
                 ),
               ],
+              if (preview.usedRenderedPage) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Read from the page you opened in the browser.',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
               if (!detection.isConfident) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  "This page was ambiguous, so we picked the closest match. "
-                  'You can change the type later.',
+                  'This page was ambiguous, so we picked the closest match. '
+                  'Choose the type and page mode that fit.',
                   style: context.textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -392,6 +514,43 @@ class _PreviewBody extends StatelessWidget {
             ],
           ),
         ),
+        if (warnings.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.error.withValues(alpha: 0.08),
+              borderRadius: AppRadii.cardRadius,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final warning in warnings) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        AppIcons.warningCircle,
+                        size: 17,
+                        color: colors.error,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          warning,
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Text(
           'Only add pages you have the right to access. AnimediaBrah saves '
@@ -403,6 +562,14 @@ class _PreviewBody extends StatelessWidget {
       ],
     );
   }
+}
+
+IconData _typeIcon(ContentType type) {
+  return switch (type) {
+    ContentType.manga => AppIcons.image,
+    ContentType.novel => AppIcons.fileText,
+    ContentType.anime => AppIcons.playCircle,
+  };
 }
 
 class _Cover extends StatelessWidget {
@@ -461,29 +628,6 @@ class _CoverFallback extends StatelessWidget {
         size: 30,
         color: context.colors.textSecondary,
       ),
-    );
-  }
-}
-
-class _TypeChip extends StatelessWidget {
-  const _TypeChip({required this.type});
-
-  final ContentType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final icon = switch (type) {
-      ContentType.manga => AppIcons.image,
-      ContentType.novel => AppIcons.fileText,
-      ContentType.anime => AppIcons.playCircle,
-    };
-
-    return Chip(
-      avatar: Icon(icon, size: 14, color: colors.accentText),
-      backgroundColor: colors.surfaceMuted,
-      label: Text('Detected: ${type.label}'),
-      visualDensity: VisualDensity.compact,
     );
   }
 }

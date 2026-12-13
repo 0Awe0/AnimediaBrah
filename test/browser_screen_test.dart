@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('The Lantern Library'), findsOneWidget);
-    expect(find.text('Detected: Manga'), findsOneWidget);
+    expect(find.byKey(const ValueKey('import-type-manga')), findsOneWidget);
     expect(find.textContaining('2 chapters'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Add to library'));

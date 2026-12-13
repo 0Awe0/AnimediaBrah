@@ -5,7 +5,9 @@ import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
+import 'package:animediabrah/domain/services/browser_page_snapshot.dart';
 import 'package:animediabrah/domain/services/content_type_detector.dart';
+import 'package:animediabrah/domain/services/import_page_mode.dart';
 import 'package:animediabrah/domain/services/link_import_service.dart';
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 
@@ -185,6 +187,233 @@ void main() {
         .prepare(Uri.parse('https://example.com/empty'));
 
     expect(preview.chapterCount, 0);
+  });
+
+  test('a series page without links does not invent a chapter', () async {
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      title: 'The Lantern Library',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      imageUrls: const [
+        'https://example.com/covers/lantern.jpg',
+        'https://example.com/covers/other.jpg',
+        'https://example.com/covers/third.jpg',
+      ],
+      description: 'A cozy mystery under paper moons.',
+    );
+
+    final preview = await serviceFor(page)
+        .prepare(Uri.parse('https://example.com/manga/lantern'));
+
+    expect(preview.chapterCount, 0);
+    expect(preview.canCommit(ContentType.manga, ImportPageMode.auto), isFalse);
+    expect(
+      preview.warningsFor(ContentType.manga, ImportPageMode.auto),
+      isNotEmpty,
+    );
+    await expectLater(
+      serviceFor(page).commit(preview),
+      throwsA(isA<LinkImportException>()),
+    );
+  });
+
+  test('a chapter page stays one chapter even with next links', () async {
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern/chapter-4'),
+      title: 'Chapter 4',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      imageUrls: const [
+        'https://example.com/pages/1.jpg',
+        'https://example.com/pages/2.jpg',
+        'https://example.com/pages/3.jpg',
+      ],
+      chapters: [
+        ExtractedChapter(
+          title: 'Next Chapter',
+          number: '5',
+          url: Uri.parse('https://example.com/manga/lantern/chapter-5'),
+        ),
+      ],
+    );
+
+    final preview = await serviceFor(page)
+        .prepare(Uri.parse('https://example.com/manga/lantern/chapter-4'));
+
+    expect(preview.pageRole.role.name, 'chapter');
+    expect(preview.chapterCount, 1);
+    expect(preview.chapters.single.title, 'Chapter 4');
+    expect(
+      preview.chapters.single.url,
+      'https://example.com/manga/lantern/chapter-4',
+    );
+  });
+
+  test('prepare reads the page captured in the browser', () async {
+    final snapshotUrl = Uri.parse('https://example.com/manga/lantern');
+    final snapshot = BrowserPageSnapshot(
+      url: snapshotUrl,
+      html:
+          '<html><head><title>Rendered Lantern</title>'
+          '<meta property="og:site_name" content="Rendered Site"></head>'
+          '<body><article>${'A rendered chapter under the lanterns. ' * 6}'
+          '</article>'
+          '<a href="/manga/lantern/1">Chapter 1</a>'
+          '<a href="/manga/lantern/2">Chapter 2</a>'
+          '</body></html>',
+    );
+    final httpPage = ExtractedPage(
+      url: snapshotUrl,
+      title: 'HTTP fallback title',
+      extractorId: 'test-site',
+    );
+
+    final preview = await serviceFor(httpPage)
+        .prepare(snapshotUrl, snapshot: snapshot);
+
+    expect(preview.usedRenderedPage, isTrue);
+    expect(preview.title, 'Rendered Lantern');
+    expect(preview.siteName, 'Rendered Site');
+    expect(preview.chapterCount, 2);
+  });
+
+  test('a snapshot from another site is ignored', () async {
+    final snapshot = BrowserPageSnapshot(
+      url: Uri.parse('https://other.example/manga/lantern'),
+      html:
+          '<html><head><title>Other site</title></head>'
+          '<body><article>${'Some other page. ' * 20}</article></body></html>',
+    );
+
+    final preview = await serviceFor(mangaPage()).prepare(
+      Uri.parse('https://example.com/manga/lantern'),
+      snapshot: snapshot,
+    );
+
+    expect(preview.usedRenderedPage, isFalse);
+    expect(preview.title, 'The Lantern Library');
+  });
+
+  test('an empty snapshot falls back to the HTTP fetch', () async {
+    final snapshot = BrowserPageSnapshot(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      html: '',
+    );
+
+    final preview = await serviceFor(mangaPage()).prepare(
+      Uri.parse('https://example.com/manga/lantern'),
+      snapshot: snapshot,
+    );
+
+    expect(preview.usedRenderedPage, isFalse);
+    expect(preview.chapterCount, 2);
+  });
+
+  test(
+    'a one-shot series page can be saved as one chapter on request',
+    () async {
+      final page = ExtractedPage(
+        url: Uri.parse('https://example.com/manga/paper-moon'),
+        title: 'Paper Moon Club',
+        extractorId: 'test-site',
+        kindHint: ExtractedKind.manga,
+        imageUrls: const [
+          'https://example.com/pages/1.jpg',
+          'https://example.com/pages/2.jpg',
+          'https://example.com/pages/3.jpg',
+        ],
+        textContent: 'A one-shot story under paper moons. ' * 10,
+      );
+
+      final service = serviceFor(page);
+      final preview = await service.prepare(
+        Uri.parse('https://example.com/manga/paper-moon'),
+      );
+
+      expect(preview.pageRole.role.name, 'series');
+      expect(preview.hasModeChoice, isTrue);
+      expect(
+        preview.canCommit(ContentType.manga, ImportPageMode.singleChapter),
+        isTrue,
+      );
+
+      final result = await service.commit(
+        preview,
+        mode: ImportPageMode.singleChapter,
+      );
+      expect(result.chapterCount, 1);
+      final chapters = await repository.chaptersFor(result.entry.id!);
+      expect(chapters.single.url, 'https://example.com/manga/paper-moon');
+    },
+  );
+
+  test('an embedded player can be saved as one chapter', () async {
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/watch/moon-1'),
+      title: 'Episode 1',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.anime,
+      embedUrls: [Uri.parse('https://player.example/embed/moon-1')],
+      schemaTypes: const ['TVEpisode'],
+    );
+
+    final preview = await serviceFor(page)
+        .prepare(Uri.parse('https://example.com/watch/moon-1'));
+
+    expect(
+      preview.canCommit(ContentType.anime, ImportPageMode.singleChapter),
+      isTrue,
+    );
+  });
+
+  test('commit honors an explicit type and single-chapter mode', () async {
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      title: 'The Lantern Library',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      imageUrls: const [
+        'https://example.com/pages/1.jpg',
+        'https://example.com/pages/2.jpg',
+        'https://example.com/pages/3.jpg',
+      ],
+      textContent: 'A quiet chapter under the lanterns. ' * 20,
+      chapters: [
+        ExtractedChapter(
+          title: 'Chapter 1',
+          number: '1',
+          url: Uri.parse('https://example.com/manga/lantern/1'),
+        ),
+        ExtractedChapter(
+          title: 'Chapter 2',
+          number: '2',
+          url: Uri.parse('https://example.com/manga/lantern/2'),
+        ),
+      ],
+    );
+
+    final service = serviceFor(page);
+    final preview = await service.prepare(
+      Uri.parse('https://example.com/manga/lantern'),
+    );
+    expect(
+      preview.canCommit(ContentType.novel, ImportPageMode.singleChapter),
+      isTrue,
+    );
+
+    final result = await service.commit(
+      preview,
+      type: ContentType.novel,
+      mode: ImportPageMode.singleChapter,
+    );
+
+    expect(result.chapterCount, 1);
+    final saved = await repository.findEntry(result.entry.id!);
+    expect(saved!.type, ContentType.novel);
+    final chapters = await repository.chaptersFor(result.entry.id!);
+    expect(chapters, hasLength(1));
+    expect(chapters.single.url, 'https://example.com/manga/lantern');
   });
 
   test('non-web links are rejected', () async {
