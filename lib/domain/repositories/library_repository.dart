@@ -1,5 +1,6 @@
 import '../entities/bookmark.dart';
 import '../entities/chapter.dart';
+import '../entities/content_type.dart';
 import '../entities/history_entry.dart';
 import '../entities/library_entry.dart';
 
@@ -25,6 +26,9 @@ abstract interface class LibraryRepository {
   Future<void> setFavorite(int id, bool favorite);
 
   Future<void> setAdult(int id, bool adult);
+
+  /// Changes the reader or player used for a saved title.
+  Future<void> updateEntryType(int id, ContentType type);
 
   /// Stores the latest update-check result for a title.
   Future<void> recordUpdateCheck(

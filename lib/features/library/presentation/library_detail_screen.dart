@@ -9,6 +9,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../domain/entities/chapter.dart';
+import '../../../domain/entities/content_type.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
 import 'widgets/library_card.dart';
@@ -25,7 +26,26 @@ class LibraryDetailScreen extends ConsumerWidget {
         .where((item) => item.id == libraryId)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(item?.entry.title ?? 'Title details')),
+      appBar: AppBar(
+        title: Text(item?.entry.title ?? 'Title details'),
+        actions: [
+          if (item != null)
+            PopupMenuButton<_DetailAction>(
+              tooltip: 'More actions',
+              onSelected: (action) {
+                if (action == _DetailAction.changeType) {
+                  _changeType(context, ref, item);
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: _DetailAction.changeType,
+                  child: Text('Change type'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: overview.when(
         loading: () =>
             const Center(child: AppLogo(size: 76, pose: MascotPose.loading)),
@@ -84,6 +104,109 @@ class LibraryDetailScreen extends ConsumerWidget {
     }
     context.push('/read/$chapterId');
   }
+
+  Future<void> _changeType(
+    BuildContext context,
+    WidgetRef ref,
+    LibraryItem item,
+  ) async {
+    final selected = await showDialog<ContentType>(
+      context: context,
+      builder: (context) =>
+          _ChangeTypeDialog(title: item.entry.title, initial: item.entry.type),
+    );
+    if (selected == null || selected == item.entry.type) {
+      return;
+    }
+
+    await ref
+        .read(libraryRepositoryProvider)
+        .updateEntryType(item.id, selected);
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Now using the ${selected.label.toLowerCase()} reader.',
+          ),
+        ),
+      );
+  }
+}
+
+enum _DetailAction { changeType }
+
+class _ChangeTypeDialog extends StatefulWidget {
+  const _ChangeTypeDialog({required this.title, required this.initial});
+
+  final String title;
+  final ContentType initial;
+
+  @override
+  State<_ChangeTypeDialog> createState() => _ChangeTypeDialogState();
+}
+
+class _ChangeTypeDialogState extends State<_ChangeTypeDialog> {
+  late ContentType _type = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return AlertDialog(
+      title: const Text('Change content type'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Choose the reader or player for "${widget.title}". Existing '
+            'chapters keep their links.',
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SegmentedButton<ContentType>(
+            showSelectedIcon: false,
+            segments: [
+              for (final type in ContentType.values)
+                ButtonSegment(
+                  value: type,
+                  icon: Icon(_typeIcon(type), size: 17),
+                  label: Text(type.label),
+                ),
+            ],
+            selected: {_type},
+            onSelectionChanged: (selection) {
+              setState(() => _type = selection.first);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_type),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+IconData _typeIcon(ContentType type) {
+  return switch (type) {
+    ContentType.manga => AppIcons.image,
+    ContentType.novel => AppIcons.bookOpen,
+    ContentType.anime => AppIcons.playCircle,
+  };
 }
 
 class _TitleSummary extends StatelessWidget {

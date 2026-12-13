@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../core/database/app_database.dart';
 import '../../domain/entities/bookmark.dart';
 import '../../domain/entities/chapter.dart';
+import '../../domain/entities/content_type.dart';
 import '../../domain/entities/history_entry.dart';
 import '../../domain/entities/library_entry.dart';
 import '../../domain/repositories/library_repository.dart';
@@ -87,6 +88,21 @@ class DriftLibraryRepository implements LibraryRepository {
   @override
   Future<void> setFavorite(int id, bool favorite) =>
       _db.setFavorite(id, favorite);
+
+  @override
+  Future<void> updateEntryType(int id, ContentType type) async {
+    final existing = await _db.entryById(id);
+    if (existing == null) {
+      return;
+    }
+    await _db.updateEntry(
+      id,
+      LibraryEntriesCompanion(
+        type: Value(type),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
 
   @override
   Future<void> recordUpdateCheck(

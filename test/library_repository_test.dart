@@ -68,6 +68,19 @@ void main() {
     expect(await repository.libraryOnce(), hasLength(1));
   });
 
+  test('changing a saved type keeps the entry and its chapters', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.replaceChapters(id, const [
+      ChapterDraft(title: 'Episode 1', number: '1'),
+    ]);
+
+    await repository.updateEntryType(id, ContentType.manga);
+
+    final saved = await repository.findEntry(id);
+    expect(saved!.type, ContentType.manga);
+    expect(await repository.chaptersFor(id), hasLength(1));
+  });
+
   test('chapters and progress feed the continue stream', () async {
     final id = await repository.saveEntry(entry);
 
