@@ -160,11 +160,87 @@ void main() {
       expect(page.hasReadableContent, isTrue);
     });
 
+    test('collects embedded players and skips ad frames', () async {
+      final html = '''
+<!doctype html>
+<html>
+<body>
+  <article>Episode 1</article>
+  <iframe src="https://player.example/embed/moon-1"></iframe>
+  <iframe src="https://ads.doubleclick.net/frame/123"></iframe>
+  <iframe src="/player/backup"></iframe>
+</body>
+</html>
+''';
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://example.com/watch/moon-1'),
+          body: html,
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://example.com/watch/moon-1'));
+
+      expect(page.embedUrls.map((uri) => uri.toString()), [
+        'https://player.example/embed/moon-1',
+        'https://example.com/player/backup',
+      ]);
+      expect(page.hasEmbeddedPlayer, isTrue);
+    });
+
+    test('parses a rendered capture without a network client', () {
+      final page = GenericHtmlExtractor().parseHtml(
+        '<html><head><title>Rendered page</title></head><body>'
+        '<article>${'Rendered text under lanterns. ' * 5}</article>'
+        '<img src="https://example.com/page-1.jpg">'
+        '</body></html>',
+        Uri.parse('https://example.com/read/1'),
+      );
+
+      expect(page.title, 'Rendered page');
+      expect(page.url, Uri.parse('https://example.com/read/1'));
+      expect(page.imageUrls, ['https://example.com/page-1.jpg']);
+      expect(page.hasReadableContent, isTrue);
+    });
+
     test('rejects non-http schemes', () async {
       await expectLater(
         GenericHtmlExtractor().extract(Uri.parse('file:///etc/passwd')),
         throwsA(isA<ExtractorException>()),
       );
+    });
+
+    test('reads multilingual and unlabelled chapter links', () async {
+      final html = '''
+<!doctype html>
+<html>
+<body>
+  <article>
+    <img src="/pages/1.jpg">
+    <img src="/pages/2.jpg">
+  </article>
+  <ul class="chapter-list">
+    <li><a href="/manga/lantern/1">1</a></li>
+    <li><a href="/manga/lantern/2">2</a></li>
+  </ul>
+  <a href="/read/3">第3話</a>
+  <a href="/read/4">Next Chapter 5</a>
+</body>
+</html>
+''';
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://example.com/manga/lantern'),
+          body: html,
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://example.com/manga/lantern'));
+
+      expect(page.chapters.map((chapter) => chapter.title), ['1', '2', '第3話']);
+      expect(page.chapters.map((chapter) => chapter.number), ['1', '2', '3']);
     });
   });
 

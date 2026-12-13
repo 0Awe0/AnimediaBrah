@@ -19,6 +19,30 @@ class GenericHtmlExtractor implements ContentExtractor {
     caseSensitive: false,
   );
 
+  static final RegExp _cjkChapterNumber = RegExp(
+    r'(?:第\s*)?(\d+(?:\.\d+)?)\s*(?:話|话|章|集|화)',
+  );
+
+  static final RegExp _numericLabel = RegExp(r'^\d+(?:\.\d+)?$');
+
+  static final RegExp _navigationLabel = RegExp(
+    r'^(?:next|previous|prev|first|last|back|newer|older)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _chapterListAncestor = RegExp(
+    r'chapter|episode|eplist|chlist|chapters|episodes',
+    caseSensitive: false,
+  );
+
+  /// Ad and analytics frames that are never the page's player.
+  static final RegExp _adHost = RegExp(
+    r'(?:^|\.)(?:doubleclick|googlesyndication|googleadservices|'
+    r'googletagmanager|google-analytics|adservice|adsystem|'
+    r'facebook\.com/tr|scorecardresearch|outbrain|taboola)',
+    caseSensitive: false,
+  );
+
   static final RegExp _logoName = RegExp(
     r'(^|[/_.-])(logo|icon|favicon|sprite|avatar|emoji|badge)([/_.-]|$)',
     caseSensitive: false,
@@ -89,8 +113,14 @@ class GenericHtmlExtractor implements ContentExtractor {
       );
     }
 
-    final document = html_parser.parse(response.body);
-    final base = response.uri;
+    return parseHtml(response.body, response.uri);
+  }
+
+  /// Parses already-fetched HTML. Used by the generic client and by the app
+  /// when it captures the rendered page from the in-app browser.
+  ExtractedPage parseHtml(String body, Uri baseUri, {String? extractorId}) {
+    final document = html_parser.parse(body);
+    final base = baseUri;
     final meta = _metaMap(document);
     final jsonLd = _jsonLdItems(document);
 
@@ -176,7 +206,7 @@ class GenericHtmlExtractor implements ContentExtractor {
     return ExtractedPage(
       url: base,
       title: title,
-      extractorId: id,
+      extractorId: extractorId ?? id,
       coverUrl: cover,
       description: _clean(description),
       author: _clean(author),
@@ -186,6 +216,7 @@ class GenericHtmlExtractor implements ContentExtractor {
       video: video,
       textContent: text,
       schemaTypes: schemaTypes,
+      embedUrls: _embeds(document, base),
     );
   }
 
@@ -457,6 +488,38 @@ class GenericHtmlExtractor implements ContentExtractor {
     return null;
   }
 
+  /// Embedded players that cannot be played in-app but mean the page is an
+  /// episode worth opening in the browser.
+  List<Uri> _embeds(Document document, Uri base) {
+    final seen = <String>{};
+    final embeds = <Uri>[];
+
+    void add(String? raw) {
+      final url = _resolve(raw, base);
+      if (url == null || (url.scheme != 'http' && url.scheme != 'https')) {
+        return;
+      }
+      if (_adHost.hasMatch(url.host)) {
+        return;
+      }
+      if (seen.add(url.toString())) {
+        embeds.add(url);
+      }
+    }
+
+    for (final frame in document.querySelectorAll('iframe[src]')) {
+      add(frame.attributes['src']);
+    }
+    for (final key in const ['og:video:url', 'twitter:player']) {
+      final element = document.querySelector(
+        'meta[property="$key"], meta[name="$key"]',
+      );
+      add(element?.attributes['content']);
+    }
+
+    return embeds.take(10).toList(growable: false);
+  }
+
   String? _videoMime(String? declared, Uri url) {
     final lowerType = declared?.toLowerCase();
     if (lowerType != null && lowerType.startsWith('video/')) {
@@ -524,10 +587,12 @@ class GenericHtmlExtractor implements ContentExtractor {
       if (href == null || label == null || label.length > 200) {
         continue;
       }
+      if (_navigationLabel.hasMatch(label)) {
+        continue;
+      }
 
-      final match =
-          _chapterNumber.firstMatch(label) ?? _chapterNumber.firstMatch(href);
-      if (match == null) {
+      final number = _chapterNumberFor(anchor, label, href);
+      if (number == null) {
         continue;
       }
 
@@ -540,7 +605,7 @@ class GenericHtmlExtractor implements ContentExtractor {
 
       byUrl.putIfAbsent(
         url.toString(),
-        () => ExtractedChapter(title: label, url: url, number: match.group(2)),
+        () => ExtractedChapter(title: label, url: url, number: number),
       );
     }
 
@@ -560,6 +625,60 @@ class GenericHtmlExtractor implements ContentExtractor {
     }
 
     return chapters.take(500).toList(growable: false);
+  }
+
+  String? _chapterNumberFor(Element anchor, String label, String href) {
+    final named =
+        _chapterNumber.firstMatch(label) ?? _chapterNumber.firstMatch(href);
+    if (named != null) {
+      return named.group(2);
+    }
+
+    final cjk =
+        _cjkChapterNumber.firstMatch(label) ??
+        _cjkChapterNumber.firstMatch(href);
+    if (cjk != null) {
+      return cjk.group(1);
+    }
+
+    // Many sites label chapter links with just "1", "2", … inside a list.
+    if (!_inChapterList(anchor)) {
+      return null;
+    }
+    if (_numericLabel.hasMatch(label)) {
+      return label;
+    }
+
+    final parsed = Uri.tryParse(href);
+    final segments = parsed?.pathSegments ?? const <String>[];
+    if (segments.isEmpty) {
+      return null;
+    }
+    final last = segments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
+    return _numericLabel.hasMatch(last) ? last : null;
+  }
+
+  bool _inChapterList(Element anchor) {
+    var node = anchor.parent;
+    for (var depth = 0; node != null && depth < 4; depth++) {
+      final marker = '${node.id} ${node.className}';
+      if (_chapterListAncestor.hasMatch(marker)) {
+        return true;
+      }
+
+      if (node.localName == 'ul' || node.localName == 'ol') {
+        final numericLinks = node
+            .querySelectorAll('a[href]')
+            .where((link) => _numericLabel.hasMatch(_clean(link.text) ?? ''))
+            .length;
+        if (numericLinks >= 2) {
+          return true;
+        }
+      }
+
+      node = node.parent;
+    }
+    return false;
   }
 
   // --- helpers ---------------------------------------------------------------

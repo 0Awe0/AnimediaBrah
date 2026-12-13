@@ -60,6 +60,7 @@ class ExtractedPage {
     this.textContent,
     this.kindHint,
     this.schemaTypes = const [],
+    this.embedUrls = const [],
   });
 
   final Uri url;
@@ -78,6 +79,10 @@ class ExtractedPage {
   /// `ComicStory`. Helps content-type detection without trusting one signal.
   final List<String> schemaTypes;
 
+  /// Embedded player URLs (`<iframe>`), which cannot be played directly but
+  /// tell the app the page is an episode and should be opened in a browser.
+  final List<Uri> embedUrls;
+
   /// Set by site-specific extractors that already know the content type.
   final ExtractedKind? kindHint;
 
@@ -86,6 +91,12 @@ class ExtractedPage {
       video != null ||
       imageUrls.isNotEmpty ||
       (textContent?.trim().length ?? 0) >= 80;
+
+  /// True when the page can become a chapter, even if only as an embedded
+  /// player that opens in the browser.
+  bool get hasEmbeddedPlayer => embedUrls.isNotEmpty;
+
+  bool get hasImportableContent => hasReadableContent || hasEmbeddedPlayer;
 
   /// A synthetic chapter for pages that are themselves the chapter.
   ExtractedChapter get singleChapter =>
