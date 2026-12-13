@@ -189,6 +189,59 @@ void main() {
       expect(page.hasEmbeddedPlayer, isTrue);
     });
 
+    test('reads chapter numbers from separated URLs and selects', () async {
+      final html = '''
+<!doctype html>
+<html>
+<body>
+  <ul class="chapter-list">
+    <li><a href="/manga/lantern/chapter-12">Read</a></li>
+    <li><a href="/manga/lantern/episode_13">Read</a></li>
+  </ul>
+  <select class="chapter-list">
+    <option value="/manga/lantern/14">Read</option>
+    <option value="/manga/lantern/15">Read</option>
+  </select>
+</body>
+</html>
+''';
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://example.com/manga/lantern'),
+          body: html,
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://example.com/manga/lantern'));
+
+      expect(page.chapters.map((chapter) => chapter.number), [
+        '12',
+        '13',
+        '14',
+        '15',
+      ]);
+    });
+
+    test('keeps long chapter lists beyond the old limit', () async {
+      final links = [
+        for (var number = 1; number <= 600; number++)
+          '<li><a href="/manga/lantern/chapter-$number">Chapter $number</a></li>',
+      ].join();
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: Uri.parse('https://example.com/manga/lantern'),
+          body:
+              '<html><body><ul class="chapter-list">$links</ul></body></html>',
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client)
+          .extract(Uri.parse('https://example.com/manga/lantern'));
+
+      expect(page.chapters, hasLength(600));
+      expect(page.chapters.last.number, '600');
+    });
     test('parses a rendered capture without a network client', () {
       final page = GenericHtmlExtractor().parseHtml(
         '<html><head><title>Rendered page</title></head><body>'

@@ -52,6 +52,13 @@ abstract interface class LibraryRepository {
   /// Replaces the chapter list, keeping ids for unchanged positions.
   Future<void> replaceChapters(int libraryId, List<ChapterDraft> chapters);
 
+  /// Adds newly discovered chapters without removing saved chapters or moving
+  /// their progress. Returns the chapters that were added.
+  Future<List<ChapterDraft>> mergeChapters(
+    int libraryId,
+    List<ChapterDraft> chapters,
+  );
+
   Future<void> setChapterDownloaded(int chapterId, bool downloaded);
 
   Future<void> saveProgress({

@@ -45,13 +45,17 @@ class BrowserPageSnapshot {
 const String browserPageSnapshotScript = r'''
 (() => {
   const cap = (value, limit) => value == null ? '' : String(value).slice(0, limit);
-  const metas = {};
+  const metas = Object.create(null);
+  let metaCount = 0;
   document.querySelectorAll('meta[property], meta[name]').forEach((meta) => {
     const key = meta.getAttribute('property') || meta.getAttribute('name');
     const content = meta.getAttribute('content');
-    if (key && content) {
+    if (key && key.length <= 100 && content && metaCount < 50) {
       const normalized = key.toLowerCase();
-      if (!(normalized in metas)) metas[normalized] = cap(content, 2000);
+      if (!(normalized in metas)) {
+        metas[normalized] = cap(content, 2000);
+        metaCount++;
+      }
     }
   });
   const jsonLd = [];
@@ -63,10 +67,24 @@ const String browserPageSnapshotScript = r'''
   });
   const links = [];
   document.querySelectorAll('a[href]').forEach((anchor) => {
-    if (links.length >= 600) return;
+    if (links.length >= 3000) return;
     const text = cap((anchor.textContent || '').trim(), 160);
-    if (!text || !anchor.href) return;
+    if (!text || !anchor.href || anchor.href.length > 2048) return;
     links.push({href: anchor.href, text: text});
+  });
+  const options = [];
+  document.querySelectorAll('select option[value]').forEach((option) => {
+    if (options.length >= 3000) return;
+    const text = cap((option.textContent || '').trim(), 160);
+    const value = option.getAttribute('value');
+    if (!text || !value || !value.includes('/') || value.length > 2048) return;
+    const select = option.closest('select');
+    const marker = select ? `${select.id} ${select.className}` : '';
+    options.push({
+      href: value,
+      text: text,
+      chapterList: /chapter|episode|eplist|chlist/i.test(marker)
+    });
   });
   const images = [];
   document.querySelectorAll('img').forEach((image) => {
@@ -100,6 +118,7 @@ const String browserPageSnapshotScript = r'''
     jsonLd: jsonLd,
     text: text,
     links: links,
+    options: options,
     images: images,
     videos: videos,
     iframes: iframes
@@ -204,6 +223,27 @@ String _buildHtml(Map<Object?, Object?> capture, Uri base) {
         ..write('</a></li>');
     }
     buffer.write('</ul></nav>');
+  }
+
+  final options = capture['options'];
+  if (options is List && options.isNotEmpty) {
+    for (final option in options) {
+      if (option is! Map) continue;
+      final href = option['href'];
+      final label = option['text'];
+      if (href is! String || label is! String) continue;
+      buffer
+        ..write(
+          option['chapterList'] == true
+              ? '<select class="chapter-list">'
+              : '<select>',
+        )
+        ..write('<option value="')
+        ..write(_escape(href))
+        ..write('">')
+        ..write(_escape(label))
+        ..write('</option></select>');
+    }
   }
 
   final videos = capture['videos'];

@@ -15,7 +15,8 @@ class GenericHtmlExtractor implements ContentExtractor {
     : _client = client ?? DioExtractorHttpClient();
 
   static final RegExp _chapterNumber = RegExp(
-    r'(chapter|ch\.?|episode|ep\.?|part|volume|vol\.?)\s*[#:]?\s*(\d+(?:\.\d+)?)',
+    r'\b(chapter|ch\.?|episode|ep\.?|part|volume|vol\.?)'
+    r'[\s\-_/:#=]*(\d+(?:\.\d+)?)',
     caseSensitive: false,
   );
 
@@ -581,31 +582,56 @@ class GenericHtmlExtractor implements ContentExtractor {
   List<ExtractedChapter> _chapters(Document document, Uri base) {
     final byUrl = <String, ExtractedChapter>{};
 
-    for (final anchor in document.querySelectorAll('a[href]')) {
-      final href = anchor.attributes['href'];
-      final label = _clean(anchor.text) ?? _clean(anchor.attributes['title']);
-      if (href == null || label == null || label.length > 200) {
-        continue;
+    void addChapter(Element node, String? href, String? label) {
+      if (href == null ||
+          href.startsWith('#') ||
+          label == null ||
+          label.length > 200) {
+        return;
       }
       if (_navigationLabel.hasMatch(label)) {
-        continue;
+        return;
       }
 
-      final number = _chapterNumberFor(anchor, label, href);
+      final number = _chapterNumberFor(node, label, href);
       if (number == null) {
-        continue;
+        return;
       }
 
       final url = _resolve(href, base);
       if (url == null ||
           (url.scheme != 'http' && url.scheme != 'https') ||
-          url == base) {
-        continue;
+          url.removeFragment() == base.removeFragment()) {
+        return;
       }
 
       byUrl.putIfAbsent(
         url.toString(),
         () => ExtractedChapter(title: label, url: url, number: number),
+      );
+    }
+
+    for (final anchor in document.querySelectorAll(
+      'a[href], a[data-href], a[data-url]',
+    )) {
+      addChapter(
+        anchor,
+        anchor.attributes['href'] ??
+            anchor.attributes['data-href'] ??
+            anchor.attributes['data-url'],
+        _clean(anchor.text) ?? _clean(anchor.attributes['title']),
+      );
+    }
+
+    // Some readers list chapters in a <select> instead of anchors.
+    for (final option in document.querySelectorAll('select option[value]')) {
+      final value = option.attributes['value']!.trim();
+      // A bare ID or number is not a chapter URL.
+      if (!value.contains('/')) continue;
+      addChapter(
+        option,
+        value,
+        _clean(option.text) ?? _clean(option.attributes['label']),
       );
     }
 
@@ -624,7 +650,7 @@ class GenericHtmlExtractor implements ContentExtractor {
       });
     }
 
-    return chapters.take(500).toList(growable: false);
+    return chapters;
   }
 
   String? _chapterNumberFor(Element anchor, String label, String href) {
@@ -654,7 +680,7 @@ class GenericHtmlExtractor implements ContentExtractor {
     if (segments.isEmpty) {
       return null;
     }
-    final last = segments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
+    final last = segments.last.replaceFirst(RegExp(r'\.[a-zA-Z]\w*$'), '');
     return _numericLabel.hasMatch(last) ? last : null;
   }
 
@@ -670,8 +696,8 @@ class GenericHtmlExtractor implements ContentExtractor {
         final numericLinks = node
             .querySelectorAll('a[href]')
             .where((link) => _numericLabel.hasMatch(_clean(link.text) ?? ''))
-            .length;
-        if (numericLinks >= 2) {
+            .take(2);
+        if (numericLinks.length == 2) {
           return true;
         }
       }

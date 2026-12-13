@@ -164,6 +164,64 @@ class DriftLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<List<ChapterDraft>> mergeChapters(
+    int libraryId,
+    List<ChapterDraft> chapters,
+  ) => _db.transaction(() async {
+    final existing = await _db.chaptersFor(libraryId);
+    final incomingUrls = chapters
+        .map((chapter) => chapter.url)
+        .nonNulls
+        .toSet();
+    final knownUrls = existing.map((chapter) => chapter.url).nonNulls.toSet();
+    final movedChapters = <(String?, String), ChapterRow>{};
+    for (final chapter in existing) {
+      if (!incomingUrls.contains(chapter.url)) {
+        movedChapters[(chapter.number, chapter.title.trim().toLowerCase())] =
+            chapter;
+      }
+    }
+
+    final added = <ChapterDraft>[];
+    var position = existing.isEmpty ? 0 : existing.last.position + 1;
+    for (final draft in chapters) {
+      final url = draft.url;
+      if (url != null && knownUrls.contains(url)) continue;
+      final key = (draft.number, draft.title.trim().toLowerCase());
+      final moved = movedChapters.remove(key);
+      if (moved != null) {
+        if (url != null) {
+          await (_db.update(_db.chapters)
+                ..where((row) => row.id.equals(moved.id)))
+              .write(ChaptersCompanion(url: Value(url)));
+          knownUrls.add(url);
+        }
+        continue;
+      }
+
+      final row = await _db
+          .into(_db.chapters)
+          .insertReturning(
+            ChaptersCompanion.insert(
+              libraryId: libraryId,
+              title: draft.title,
+              position: position++,
+              number: Value(draft.number),
+              url: Value(url),
+              durationSeconds: Value(draft.durationSeconds),
+            ),
+          );
+      if (url != null) {
+        knownUrls.add(url);
+      } else {
+        movedChapters[key] = row;
+      }
+      added.add(draft);
+    }
+    return added;
+  });
+
+  @override
   Future<void> setChapterDownloaded(int chapterId, bool downloaded) =>
       _db.setChapterDownloaded(chapterId, downloaded);
 

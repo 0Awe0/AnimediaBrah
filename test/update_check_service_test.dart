@@ -191,6 +191,47 @@ void main() {
     expect((await repository.findEntry(id))!.newChapterCount, 0);
   });
 
+  test('a shorter source page never erases saved chapters', () async {
+    final id = await seedEntry();
+    final result = await serviceFor(_PageExtractor(pageWithChapters(['1'])))
+        .checkAll();
+
+    expect(result.updates, isEmpty);
+    final chapters = await repository.chaptersFor(id);
+    expect(chapters, hasLength(2));
+    expect(chapters.map((chapter) => chapter.number), ['1', '2']);
+  });
+
+  test('a partial source page still adds the chapters it finds', () async {
+    final id = await seedEntry();
+    final result = await serviceFor(
+      _PageExtractor(pageWithChapters(['1', '3'])),
+    ).checkAll();
+
+    expect(result.newChapterCount, 1);
+    final chapters = await repository.chaptersFor(id);
+    expect(chapters.map((chapter) => chapter.number), ['1', '2', '3']);
+  });
+
+  test('backfilling a missing chapter preserves saved chapter IDs', () async {
+    final id = await seedEntry();
+    final before = await repository.chaptersFor(id);
+
+    await serviceFor(_PageExtractor(pageWithChapters(['0', '2']))).checkAll();
+
+    final after = await repository.chaptersFor(id);
+    expect(
+      after.map((chapter) => chapter.number),
+      containsAll(['0', '1', '2']),
+    );
+    for (final saved in before) {
+      expect(
+        after.singleWhere((chapter) => chapter.url == saved.url).id,
+        saved.id,
+      );
+    }
+  });
+
   test(
     'a broken source fails alone and keeps the saved chapter list',
     () async {

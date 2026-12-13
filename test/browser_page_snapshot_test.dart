@@ -24,6 +24,13 @@ void main() {
       'links': [
         {'href': 'https://example.com/manga/lantern/5', 'text': 'Next'},
       ],
+      'options': [
+        {
+          'href': 'https://example.com/manga/lantern/6',
+          'text': 'Chapter 6',
+          'chapterList': true,
+        },
+      ],
       'images': [
         {'src': 'https://example.com/pages/1.jpg', 'alt': 'Page 1'},
       ],
@@ -48,6 +55,8 @@ void main() {
     expect(snapshot.html, contains('https://example.com/episode.mp4'));
     expect(snapshot.html, contains('https://player.example/embed/1'));
     expect(snapshot.html, contains('Next'));
+    expect(snapshot.html, contains('<select class="chapter-list">'));
+    expect(snapshot.html, contains('Chapter 6'));
   });
 
   test('a bad capture url keeps the requested address', () {

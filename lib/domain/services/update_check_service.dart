@@ -1,9 +1,9 @@
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 
-import '../entities/chapter.dart';
 import '../entities/update_check_result.dart';
 import '../repositories/library_repository.dart';
 import 'chapter_drafts.dart';
+import 'import_page_mode.dart';
 
 /// Fetches every saved source page and records newly discovered chapters.
 ///
@@ -47,30 +47,16 @@ class UpdateCheckService {
 
       try {
         final page = await registry.extract(uri);
-        final drafts = chapterDraftsFor(page, entry.type);
-
-        // A page with no readable chapters should not erase a saved list.
-        if (drafts.isEmpty) {
-          await repository.recordUpdateCheck(
-            id,
-            checkedAt: checkedAt,
-            newChapterCount: 0,
-          );
-          continue;
-        }
-
-        final existing = await repository.chaptersFor(id);
-        final newChapters = _newChapters(existing, drafts);
-        final pendingBefore = entry.newChapterCount;
-        final badgeCount = newChapters.isEmpty
-            ? pendingBefore
-            : pendingBefore + newChapters.length;
-
-        await repository.replaceChapters(id, drafts);
+        final drafts = chapterDraftsFor(
+          page,
+          entry.type,
+          mode: ImportPageMode.series,
+        );
+        final newChapters = await repository.mergeChapters(id, drafts);
         await repository.recordUpdateCheck(
           id,
           checkedAt: checkedAt,
-          newChapterCount: badgeCount,
+          newChapterCount: entry.newChapterCount + newChapters.length,
         );
 
         if (newChapters.isNotEmpty) {
@@ -111,37 +97,6 @@ class UpdateCheckService {
       return null;
     }
     return uri;
-  }
-
-  List<ChapterDraft> _newChapters(
-    List<Chapter> existing,
-    List<ChapterDraft> incoming,
-  ) {
-    return [
-      for (final draft in incoming)
-        if (!_isKnown(existing, draft)) draft,
-    ];
-  }
-
-  bool _isKnown(List<Chapter> existing, ChapterDraft draft) {
-    final url = draft.url;
-    final number = draft.number;
-    final title = draft.title.trim().toLowerCase();
-
-    for (final chapter in existing) {
-      if (url != null && chapter.url != null && chapter.url == url) {
-        return true;
-      }
-      if (number != null &&
-          chapter.number != null &&
-          chapter.number == number) {
-        return true;
-      }
-      if (chapter.title.trim().toLowerCase() == title) {
-        return true;
-      }
-    }
-    return false;
   }
 }
 

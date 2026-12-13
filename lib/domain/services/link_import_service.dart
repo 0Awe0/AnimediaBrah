@@ -272,7 +272,11 @@ class LinkImportService {
     );
 
     final id = await repository.saveEntry(draft);
-    await repository.replaceChapters(id, chapters);
+    if (preview.resolvedMode(mode) == ImportPageMode.series) {
+      await repository.mergeChapters(id, chapters);
+    } else {
+      await repository.replaceChapters(id, chapters);
+    }
     final saved = await repository.findEntry(id) ?? draft.copyWith(id: id);
     final savedChapters = await repository.chaptersFor(id);
 
