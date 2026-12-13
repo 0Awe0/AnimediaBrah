@@ -27,10 +27,20 @@ first match wins. If none match, the `GenericHtmlExtractor` fallback runs.
 The generic parser covers most public pages already:
 
 - Open Graph, Twitter card, and JSON-LD metadata
-- chapter/episode links with numeric sorting
+- chapter/episode links with numeric sorting, including numbered list items and
+  CJK labels such as `第3話`
 - main-content image lists, including lazy-loading attributes
 - `<video>`, `<source>`, `og:video`, and JSON-LD video URLs (HLS, DASH, MP4)
 - readable text from article/main containers
+- embedded `<iframe>` players, which cannot play in-app but mark the page as an
+  episode the browser can open
+
+The app also imports the page that is already rendered in its own browser. The
+browser runs a read-only capture script, turns the result into compact HTML, and
+feeds it to `GenericHtmlExtractor.parseHtml`. Only visible text, links, images,
+video sources, iframes, metadata, and JSON-LD are copied; cookies, storage, and
+form values never leave the page. If the capture fails or is empty, the import
+falls back to a normal HTTP fetch.
 
 Write a site parser when the general heuristics pick the wrong title, miss a
 chapter list, or need a site-specific content type.
@@ -152,6 +162,18 @@ Throw `ExtractorException` with a short, user-safe message when a page cannot
 be read. The import sheet catches it and offers a retry. Never let a site
 redesign crash the app: if a selector misses, return the fields you do have,
 and let the registry's generic fallback handle unsupported pages.
+
+## Series pages vs chapter pages
+
+`PageRoleDetector` scores the page address, title, JSON-LD type, chapter links,
+images, and readable text to decide whether a page is a title/listing page or a
+single chapter. The import preview shows that answer and lets the user override
+the content type and page mode.
+
+The importer never invents a chapter for a series page that has no chapter
+links. Such a page imports with an empty chapter list and a warning instead of a
+fake "Chapter 1". A chapter page, or a one-shot with readable content, becomes a
+single chapter using the page URL.
 
 ## Rules
 

@@ -29,6 +29,22 @@ with the app: you bring the links, and the app reads the page you give it.
 | 4 | Downloads and library | `v0.4.0` |
 | 5 | Extras and polish | `v1.0.0` |
 
+## Importing a link
+
+Open the in-app browser, find the page you are allowed to access, then tap
+**Add to library**. The app reads the rendered page first, then falls back to a
+plain HTTP fetch if the page cannot be captured. The preview shows what was
+found and lets you correct the content type (manga, novel, or anime) and whether
+the page is a chapter or a chapter list.
+
+A series page with no chapter links imports with an empty list and a warning;
+the app no longer invents a "Chapter 1" from cover images. You can change a
+saved title's type later from its details screen, and failed reader loads offer
+**Open in browser** so the original page is still reachable.
+
+Only add pages you have the right to access. The app saves the link and chapter
+list, not the content itself.
+
 ## Design
 
 Soft kawaii meets dark cinematic: a deep plum-black base, glow-friendly cover
