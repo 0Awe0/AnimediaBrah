@@ -41,20 +41,66 @@ final downloadManagerProvider = Provider<DownloadManager>((ref) {
 });
 
 /// Every queued, active, and finished download, oldest first.
-final downloadsProvider = StreamProvider<List<DownloadTask>>((ref) async* {
+///
+/// Nothing is filtered here. Storage totals, cleanup, and the readers need the
+/// real rows even while adult titles are hidden. Use [visibleDownloadsProvider]
+/// for anything that shows titles.
+final downloadsProvider = StreamProvider<List<DownloadTask>>((ref) {
   final manager = ref.watch(downloadManagerProvider);
+  return manager.watchDownloads();
+});
+
+/// Library ids whose downloads stay hidden while the content filter is off.
+///
+/// Null until the library has loaded, so rows we cannot check yet are not
+/// briefly shown.
+final hiddenDownloadLibraryIdsProvider = Provider<Set<int>?>((ref) {
   if (ref.watch(showAdultContentProvider)) {
-    yield* manager.watchDownloads();
-    return;
+    return const <int>{};
   }
-  final entries = await ref.watch(libraryEntriesProvider.future);
-  final hidden = {
-    for (final entry in entries)
-      if (entry.isAdult) entry.id,
-  };
-  yield* manager.watchDownloads().map(
-    (tasks) => tasks.where((task) => !hidden.contains(task.libraryId)).toList(),
-  );
+  final entries = ref.watch(libraryEntriesProvider).asData?.value;
+  if (entries == null) {
+    return null;
+  }
+  final hidden = <int>{};
+  for (final entry in entries) {
+    final id = entry.id;
+    if (id != null && entry.isAdult) {
+      hidden.add(id);
+    }
+  }
+  return hidden;
+});
+
+/// Downloads the current content filter allows showing.
+final visibleDownloadsProvider = Provider<AsyncValue<List<DownloadTask>>>((ref) {
+  final tasks = ref.watch(downloadsProvider);
+  final hidden = ref.watch(hiddenDownloadLibraryIdsProvider);
+  final all = tasks.asData?.value;
+  if (all == null || hidden == null) {
+    final error = tasks.error;
+    if (error != null) {
+      return AsyncValue<List<DownloadTask>>.error(
+        error,
+        tasks.stackTrace ?? StackTrace.current,
+      );
+    }
+    return const AsyncValue<List<DownloadTask>>.loading();
+  }
+  return AsyncValue.data([
+    for (final task in all)
+      if (!hidden.contains(task.libraryId)) task,
+  ]);
+});
+
+/// How many saved downloads the content filter is hiding. Counts only, so the
+/// totals can be explained without naming the titles.
+final hiddenDownloadCountProvider = Provider<int>((ref) {
+  final all = ref.watch(downloadsProvider).asData?.value ?? const [];
+  final visible =
+      ref.watch(visibleDownloadsProvider).asData?.value ?? const [];
+  final hidden = all.length - visible.length;
+  return hidden < 0 ? 0 : hidden;
 });
 
 /// Storage totals for the meter and the storage manager.
@@ -119,11 +165,22 @@ class DownloadGroups {
       active.length + paused.length + failed.length + completed.length;
 }
 
+/// Download groups for the queue list, with hidden titles left out.
 final downloadGroupsProvider = Provider<DownloadGroups>((ref) {
+  final tasks =
+      ref.watch(visibleDownloadsProvider).asData?.value ??
+      const <DownloadTask>[];
+  return DownloadGroups.fromTasks(tasks);
+});
+
+/// Every download group, including titles hidden by the content filter. The
+/// storage manager uses this so cleanup frees those files too.
+final allDownloadGroupsProvider = Provider<DownloadGroups>((ref) {
   final tasks =
       ref.watch(downloadsProvider).asData?.value ?? const <DownloadTask>[];
   return DownloadGroups.fromTasks(tasks);
 });
+
 
 /// Finds the download row for a chapter, if the user queued one.
 DownloadTask? downloadForChapter(List<DownloadTask> downloads, int? chapterId) {

@@ -77,10 +77,11 @@ DownloadTask _task({
   ContentType type = ContentType.manga,
   double progress = 0,
   int bytes = 1024 * 1024,
+  int libraryId = 1,
 }) {
   return DownloadTask(
     id: id,
-    libraryId: 1,
+    libraryId: libraryId,
     chapterId: id + 100,
     entryTitle: 'The Lantern Library',
     chapterTitle: chapterTitle,
@@ -102,7 +103,11 @@ void main() {
     preferences = _MemoryPreferences();
   });
 
-  Future<void> pumpScreen(WidgetTester tester, List<DownloadTask> tasks) async {
+  Future<void> pumpScreen(
+    WidgetTester tester,
+    List<DownloadTask> tasks, {
+    Set<int> hiddenIds = const {},
+  }) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -114,6 +119,7 @@ void main() {
       ProviderScope(
         overrides: [
           downloadsProvider.overrideWith((ref) => Stream.value(tasks)),
+          hiddenDownloadLibraryIdsProvider.overrideWithValue(hiddenIds),
           downloadManagerProvider.overrideWithValue(manager),
           downloadPreferencesStoreProvider.overrideWithValue(preferences),
         ],
@@ -248,5 +254,58 @@ void main() {
 
     expect(preferences.value.wifiOnly, isFalse);
     expect(preferences.value.autoDeleteFinished, isTrue);
+  });
+
+  testWidgets('hidden downloads still count and can be cleared', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      [
+        _task(id: 4, chapterTitle: 'Chapter 1', bytes: 2 * 1024 * 1024),
+        _task(
+          id: 6,
+          chapterTitle: 'Bonus chapter',
+          bytes: 3 * 1024 * 1024,
+          libraryId: 2,
+        ),
+      ],
+      hiddenIds: {2},
+    );
+
+    expect(find.byKey(const Key('downloads-hidden-notice')), findsOneWidget);
+    expect(find.textContaining('1 download is hidden'), findsOneWidget);
+    expect(find.text('Saved for offline · 2.0 MB'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('downloads-manage-storage')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5.0 MB across 2 downloads'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('storage-clear-completed')),
+        matching: find.text('Clear'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('storage-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(manager.calls, ['remove:4', 'remove:6']);
+  });
+
+  testWidgets('only hidden downloads keep the queue out of the empty state', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      [_task(id: 6, chapterTitle: 'Bonus chapter', libraryId: 2)],
+      hiddenIds: {2},
+    );
+
+    expect(find.text('Nothing downloaded yet'), findsNothing);
+    expect(find.byKey(const Key('downloads-hidden-notice')), findsOneWidget);
+    expect(find.textContaining('1 download is hidden'), findsOneWidget);
   });
 }

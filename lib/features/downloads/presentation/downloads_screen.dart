@@ -22,6 +22,7 @@ class DownloadsScreen extends ConsumerWidget {
     final tasks = ref.watch(downloadsProvider);
     final groups = ref.watch(downloadGroupsProvider);
     final summary = ref.watch(downloadStorageSummaryProvider);
+    final hiddenCount = ref.watch(hiddenDownloadCountProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -50,8 +51,12 @@ class DownloadsScreen extends ConsumerWidget {
         AsyncValue(hasValue: false, hasError: true) => _ErrorState(
           onRetry: () => ref.invalidate(downloadsProvider),
         ),
-        _ when groups.isEmpty => const _EmptyState(),
-        _ => _QueueView(groups: groups, summary: summary),
+        _ when groups.isEmpty && hiddenCount == 0 => const _EmptyState(),
+        _ => _QueueView(
+          groups: groups,
+          summary: summary,
+          hiddenCount: hiddenCount,
+        ),
       },
     );
   }
@@ -68,13 +73,20 @@ class DownloadsScreen extends ConsumerWidget {
 }
 
 class _QueueView extends ConsumerWidget {
-  const _QueueView({required this.groups, required this.summary});
+  const _QueueView({
+    required this.groups,
+    required this.summary,
+    required this.hiddenCount,
+  });
 
   final DownloadGroups groups;
   final DownloadStorageSummary summary;
+  final int hiddenCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -93,6 +105,40 @@ class _QueueView extends ConsumerWidget {
             builder: (context) => const DownloadStorageManagerSheet(),
           ),
         ),
+        if (hiddenCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Container(
+              key: const Key('downloads-hidden-notice'),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: colors.surfaceMuted,
+                borderRadius: AppRadii.cardRadius,
+              ),
+              child: Row(
+                children: [
+                  Icon(AppIcons.lock, size: 18, color: colors.textSecondary),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      '$hiddenCount '
+                      '${hiddenCount == 1 ? 'download is' : 'downloads are'} '
+                      'hidden by the content filter. Storage totals still '
+                      'include them.',
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  TextButton(
+                    onPressed: () => context.push('/settings'),
+                    child: const Text('Review'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (groups.active.isNotEmpty)
           _Section(
             title: 'Downloading',

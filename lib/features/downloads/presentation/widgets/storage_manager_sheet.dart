@@ -26,7 +26,7 @@ class _DownloadStorageManagerSheetState
   Widget build(BuildContext context) {
     final colors = context.colors;
     final summary = ref.watch(downloadStorageSummaryProvider);
-    final groups = ref.watch(downloadGroupsProvider);
+    final groups = ref.watch(allDownloadGroupsProvider);
     final preferences = ref.watch(downloadPreferencesProvider);
 
     return SafeArea(
