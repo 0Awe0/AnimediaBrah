@@ -46,6 +46,7 @@ void main() {
     required int id,
     int position = 0,
     bool downloaded = false,
+    bool read = false,
   }) {
     return Chapter(
       id: id,
@@ -53,6 +54,7 @@ void main() {
       title: 'Chapter ${position + 1}',
       position: position,
       isDownloaded: downloaded,
+      readAt: read ? now : null,
     );
   }
 
@@ -106,7 +108,7 @@ void main() {
     tags: ['cozy'],
     addedAt: now.subtract(const Duration(days: 1)),
     updatedAt: now.subtract(const Duration(days: 3)),
-    chapters: [chapter(3, id: 31)],
+    chapters: [chapter(3, id: 31, read: true)],
     history: history(
       3,
       chapterId: 31,
@@ -224,7 +226,7 @@ void main() {
   test('status labels and resume chapters stay friendly', () {
     expect(sakura.chapterCountLabel, '2 chapters');
     expect(sakura.downloadedCount, 1);
-    expect(sakura.progress, 0.5);
+    expect(sakura.progress, 0.25);
     expect(sakura.statusLabel, 'Reading Chapter 1 · 50%');
     expect(sakura.resumeChapter!.id, 11);
 
@@ -233,8 +235,45 @@ void main() {
     expect(signal.statusLabel, 'Finished · 1 chapter');
 
     expect(lantern.isStarted, isFalse);
+    expect(lantern.progress, 0);
     expect(lantern.statusLabel, '1 chapter');
     expect(lantern.resumeChapter!.id, 21);
+  });
+
+  test('finishing one chapter does not finish a whole series', () {
+    final series = item(
+      id: 4,
+      title: 'Long Runner',
+      type: ContentType.manga,
+      chapters: [
+        chapter(4, id: 41, read: true),
+        chapter(4, id: 42, position: 1),
+        chapter(4, id: 43, position: 2),
+      ],
+      history: history(4, chapterId: 41, progress: 1, completed: true),
+    );
+
+    expect(series.isCompleted, isFalse);
+    expect(series.readCount, 1);
+    expect(series.statusLabel, 'Read 1 of 3');
+    expect(series.resumeChapter!.id, 42);
+    expect(series.progress, closeTo(1 / 3, 0.0001));
+
+    final finished = item(
+      id: 5,
+      title: 'All Done',
+      type: ContentType.manga,
+      chapters: [
+        chapter(5, id: 51, read: true),
+        chapter(5, id: 52, position: 1, read: true),
+      ],
+      history: history(5, chapterId: 52, progress: 1, completed: true),
+    );
+
+    expect(finished.isCompleted, isTrue);
+    expect(finished.progress, 1);
+    expect(finished.statusLabel, 'Finished · 2 chapters');
+    expect(finished.resumeChapter!.id, 52);
   });
 
   test('collects unique sorted categories and tags', () {

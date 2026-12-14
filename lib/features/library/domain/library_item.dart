@@ -35,10 +35,28 @@ class LibraryItem {
 
   bool get isStarted => history != null;
 
-  bool get isCompleted => history?.completed ?? false;
+  /// Chapters the user has finished at least once.
+  int get readCount =>
+      chapters.where((chapter) => chapter.readAt != null).length;
 
-  /// Reading progress from 0 to 1. Never negative or above one.
-  double get progress => (history?.progress ?? 0).clamp(0.0, 1.0);
+  /// A title is finished only when every chapter is read. Finishing one
+  /// chapter of a running series must not retire the whole title.
+  bool get isCompleted => chapters.isNotEmpty && readCount == chapters.length;
+
+  /// Reading progress across the whole title, from 0 to 1.
+  ///
+  /// Finished chapters count fully and the chapter in progress adds its share,
+  /// so one finished chapter out of twelve never reads as 100%.
+  double get progress {
+    if (chapters.isEmpty) {
+      return (history?.progress ?? 0).clamp(0.0, 1.0);
+    }
+    final current = currentChapter;
+    final partial = current != null && current.readAt == null
+        ? (history?.progress ?? 0).clamp(0.0, 1.0)
+        : 0.0;
+    return ((readCount + partial) / chapters.length).clamp(0.0, 1.0);
+  }
 
   /// The chapter the user last opened, when it still exists.
   Chapter? get currentChapter {
@@ -70,16 +88,22 @@ class LibraryItem {
 
   /// The best chapter to open from a card.
   ///
-  /// Finished titles move to the next unread chapter, while fresh titles start
-  /// at the beginning and unfinished ones resume where the user stopped.
+  /// Fresh titles start at the beginning and unfinished ones resume where the
+  /// user stopped. Once the current chapter is finished, the next one is
+  /// offered until the whole title is done.
   Chapter? get resumeChapter {
     if (!isStarted) {
       return firstChapter;
     }
-    if (isCompleted) {
-      return nextChapter ?? currentChapter ?? firstChapter;
+    final current = currentChapter ?? firstChapter;
+    if (current == null || current.readAt == null) {
+      return current;
     }
-    return currentChapter ?? firstChapter;
+    final index = chapters.indexOf(current);
+    if (index < 0 || index + 1 >= chapters.length) {
+      return current;
+    }
+    return chapters[index + 1];
   }
 
   /// When the title was last touched, used for "recently active" sorting.
@@ -114,8 +138,12 @@ class LibraryItem {
       return chapterCountLabel;
     }
 
+    if (chapter.readAt != null) {
+      return 'Read $readCount of $chapterCount';
+    }
+
     final verb = entry.type.isVideo ? 'Watching' : 'Reading';
-    final percent = (progress * 100).round();
+    final percent = ((history?.progress ?? 0) * 100).round();
     return '$verb ${chapter.title} · $percent%';
   }
 }
