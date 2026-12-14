@@ -31,6 +31,8 @@ class HomeItem {
     this.downloaded = false,
     this.chapterId,
     this.libraryId,
+    this.coverUrl,
+    this.thumbnailUrl,
   });
 
   final String title;
@@ -42,6 +44,16 @@ class HomeItem {
   final bool downloaded;
   final int? chapterId;
   final int? libraryId;
+  final String? coverUrl;
+  final String? thumbnailUrl;
+
+  /// Chapter art when the site provides it, otherwise the series cover.
+  String? get artworkUrl {
+    final thumbnail = thumbnailUrl?.trim();
+    if (thumbnail != null && thumbnail.isNotEmpty) return thumbnail;
+    final cover = coverUrl?.trim();
+    return cover == null || cover.isEmpty ? null : cover;
+  }
 }
 
 class FeaturedItem {
@@ -52,6 +64,8 @@ class FeaturedItem {
     required this.type,
     required this.colors,
     this.chapterId,
+    this.coverUrl,
+    this.thumbnailUrl,
   });
 
   final String title;
@@ -60,6 +74,15 @@ class FeaturedItem {
   final HomeContentType type;
   final List<Color> colors;
   final int? chapterId;
+  final String? coverUrl;
+  final String? thumbnailUrl;
+
+  String? get artworkUrl {
+    final thumbnail = thumbnailUrl?.trim();
+    if (thumbnail != null && thumbnail.isNotEmpty) return thumbnail;
+    final cover = coverUrl?.trim();
+    return cover == null || cover.isEmpty ? null : cover;
+  }
 }
 
 class HomeFeed {
@@ -176,6 +199,8 @@ final homeFeedProvider = Provider<AsyncValue<HomeFeed>>((ref) {
       chapter: chapter.title,
       chapterId: chapter.id,
       libraryId: item.id,
+      coverUrl: item.entry.coverUrl,
+      thumbnailUrl: chapter.thumbnailUrl,
       colors: contentPalette(item.entry.type, item.entry.title),
       progress: progress,
       badge: badge,
@@ -201,6 +226,8 @@ final homeFeedProvider = Provider<AsyncValue<HomeFeed>>((ref) {
               title: latest.title,
               episodeLabel: latest.chapter,
               chapterId: latest.chapterId,
+              coverUrl: latest.coverUrl,
+              thumbnailUrl: latest.thumbnailUrl,
               meta: latest.type.label,
               type: latest.type,
               colors: latest.colors,

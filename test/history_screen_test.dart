@@ -27,10 +27,15 @@ void main() {
         title: 'Sakura Static',
         type: ContentType.manga,
         sourceUrl: 'https://example.com/sakura',
+        coverUrl: 'https://example.com/sakura/cover.jpg',
       ),
     );
     await repository.replaceChapters(libraryId, const [
-      ChapterDraft(title: 'Chapter 1', number: '1'),
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        thumbnailUrl: 'https://example.com/sakura/chapter-1.jpg',
+      ),
       ChapterDraft(title: 'Chapter 2', number: '2'),
     ]);
     chapters = await repository.chaptersFor(libraryId);
@@ -82,6 +87,14 @@ void main() {
     );
     expect(find.text('Finished'), findsOneWidget);
     expect(find.text('35%'), findsOneWidget);
+    expect(
+      tester.widgetList<Image>(find.byType(Image)).map((image) => image.image),
+      contains(const NetworkImage('https://example.com/sakura/chapter-1.jpg')),
+    );
+    expect(
+      tester.widgetList<Image>(find.byType(Image)).map((image) => image.image),
+      contains(const NetworkImage('https://example.com/sakura/cover.jpg')),
+    );
 
     await tearDownWidget(tester);
   });

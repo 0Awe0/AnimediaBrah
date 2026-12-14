@@ -91,6 +91,8 @@ class HomeHeroCard extends StatelessWidget {
                                 type: item.type,
                                 chapter: item.episodeLabel,
                                 colors: item.colors,
+                                coverUrl: item.coverUrl,
+                                thumbnailUrl: item.thumbnailUrl,
                               ),
                               width: coverWidth,
                               showTitle: false,

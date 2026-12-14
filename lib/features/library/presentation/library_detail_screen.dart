@@ -219,6 +219,11 @@ class _TitleSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resume = item.resumeChapter;
+    final video = item.entry.type.isVideo;
+    final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      2.0,
+    );
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -227,19 +232,36 @@ class _TitleSummary extends StatelessWidget {
           Center(
             child: SizedBox(
               width: 160,
-              height: 250,
+              height: 250 + (textScale - 1) * 120,
               child: LibraryCard(item: item),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (resume != null)
+          if (resume != null) ...[
             FilledButton.icon(
               onPressed: () => onOpen(resume),
               icon: const Icon(AppIcons.play),
               label: Text(
-                '${item.isStarted ? 'Continue' : 'Start'} · ${resume.title}',
+                item.isStarted
+                    ? video
+                          ? 'Continue watching'
+                          : 'Continue reading'
+                    : video
+                    ? 'Watch from the start'
+                    : 'Read from the start',
               ),
             ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              resume.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
           if (item.entry.description.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Text(item.entry.description),
@@ -429,10 +451,11 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
                   : _ChapterAction.reset;
               return ListTile(
                 selected: selected,
-                leading: _ChapterArtwork(
-                  thumbnail: chapter.thumbnailUrl,
-                  cover: item.entry.coverUrl,
-                  icon: video ? AppIcons.playCircle : AppIcons.bookOpen,
+                leading: Icon(
+                  video ? AppIcons.playCircle : AppIcons.bookOpen,
+                  color: selected
+                      ? context.colors.accentText
+                      : context.colors.textSecondary,
                 ),
                 title: Text(chapter.title),
                 subtitle: chapter.readAt != null || chapter.isDownloaded
@@ -552,44 +575,6 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _ChapterArtwork extends StatelessWidget {
-  const _ChapterArtwork({this.thumbnail, this.cover, required this.icon});
-
-  final String? thumbnail;
-  final String? cover;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final placeholder = Icon(icon);
-    final coverUrl = cover == null || cover!.trim().isEmpty ? null : cover;
-    final thumbnailUrl = thumbnail == null || thumbnail!.trim().isEmpty
-        ? null
-        : thumbnail;
-    final coverImage = coverUrl == null
-        ? placeholder
-        : Image.network(
-            coverUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => placeholder,
-          );
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSpacing.xs),
-        child: thumbnailUrl == null || thumbnailUrl == coverUrl
-            ? coverImage
-            : Image.network(
-                thumbnailUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => coverImage,
-              ),
-      ),
     );
   }
 }

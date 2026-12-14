@@ -8,6 +8,7 @@ import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/features/browser/presentation/browser_providers.dart';
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
 import 'package:animediabrah/features/home/presentation/home_preview.dart';
+import 'package:animediabrah/features/home/presentation/widgets/cover_art.dart';
 
 Future<void> bootToHome(WidgetTester tester, {List<Uri>? openedLinks}) async {
   await tester.pumpWidget(
@@ -164,5 +165,54 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Paste a link'), findsOneWidget);
     expect(find.text('The Lantern Library'), findsOneWidget);
+  });
+
+  testWidgets('home artwork prefers chapter thumbnails and falls back', (
+    tester,
+  ) async {
+    Future<void> pumpArt(HomeItem item) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Center(child: CoverArt(item: item)),
+      ),
+    );
+    const base = HomeItem(
+      title: 'Sakura Static',
+      type: HomeContentType.manga,
+      chapter: 'Chapter 3',
+      colors: [Color(0xFFFF9CCB), Color(0xFFB8A6FF)],
+      coverUrl: 'https://example.com/sakura/cover.jpg',
+      thumbnailUrl: 'https://example.com/sakura/chapter-3.jpg',
+    );
+
+    await pumpArt(base);
+    expect(
+      tester.widget<Image>(find.byType(Image)).image,
+      const NetworkImage('https://example.com/sakura/chapter-3.jpg'),
+    );
+
+    await pumpArt(
+      const HomeItem(
+        title: 'Sakura Static',
+        type: HomeContentType.manga,
+        chapter: 'Chapter 3',
+        colors: [Color(0xFFFF9CCB), Color(0xFFB8A6FF)],
+        coverUrl: 'https://example.com/sakura/cover.jpg',
+      ),
+    );
+    expect(
+      tester.widget<Image>(find.byType(Image)).image,
+      const NetworkImage('https://example.com/sakura/cover.jpg'),
+    );
+
+    await pumpArt(
+      const HomeItem(
+        title: 'Sakura Static',
+        type: HomeContentType.manga,
+        chapter: 'Chapter 3',
+        colors: [Color(0xFFFF9CCB), Color(0xFFB8A6FF)],
+      ),
+    );
+    expect(find.byType(Image), findsNothing);
   });
 }

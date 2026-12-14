@@ -61,12 +61,28 @@ class CoverArt extends StatelessWidget {
                       color: Colors.black.withValues(alpha: 0.08),
                     ),
                   ),
+                  if (item.artworkUrl case final artwork?)
+                    Positioned.fill(
+                      child: Image.network(
+                        artwork,
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        loadingBuilder: (context, child, progress) =>
+                            progress == null ? child : const SizedBox.shrink(),
+                      ),
+                    ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        begin: Alignment.center,
+                        begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0x8C1C122E)],
+                        colors: [
+                          Color(0x141C122E),
+                          Colors.transparent,
+                          Color(0x8C1C122E),
+                        ],
+                        stops: [0, 0.45, 1],
                       ),
                     ),
                   ),

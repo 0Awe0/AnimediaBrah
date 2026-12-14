@@ -46,7 +46,7 @@ class HistoryRow extends StatelessWidget {
                   children: [
                     Text(
                       item.entry.title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: context.textTheme.titleSmall?.copyWith(
                         color: colors.textPrimary,
@@ -55,11 +55,12 @@ class HistoryRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
                             item.chapterLabel,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: context.textTheme.bodySmall?.copyWith(
                               color: colors.textSecondary,
@@ -143,21 +144,49 @@ class HistoryRow extends StatelessWidget {
   }
 
   Widget _cover() {
-    return Container(
-      width: 44,
-      height: 58,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: contentPalette(item.entry.type, item.entry.title),
+    final thumbnail = item.chapter?.thumbnailUrl?.trim();
+    final cover = item.entry.coverUrl?.trim();
+    final artwork = thumbnail != null && thumbnail.isNotEmpty
+        ? thumbnail
+        : cover != null && cover.isNotEmpty
+        ? cover
+        : null;
+
+    return ClipRRect(
+      borderRadius: AppRadii.thumbRadius,
+      child: SizedBox(
+        width: 44,
+        height: 58,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: contentPalette(item.entry.type, item.entry.title),
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Icon(
+                  contentIcon(item.entry.type),
+                  size: 20,
+                  color: Colors.white.withValues(alpha: 0.65),
+                ),
+              ),
+              if (artwork != null)
+                Image.network(
+                  artwork,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  loadingBuilder: (context, child, progress) =>
+                      progress == null ? child : const SizedBox.shrink(),
+                ),
+            ],
+          ),
         ),
-        borderRadius: AppRadii.thumbRadius,
-      ),
-      child: Icon(
-        contentIcon(item.entry.type),
-        size: 20,
-        color: Colors.white.withValues(alpha: 0.65),
       ),
     );
   }
