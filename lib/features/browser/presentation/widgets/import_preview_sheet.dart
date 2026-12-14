@@ -436,6 +436,16 @@ class _PreviewBody extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (preview.isUpdate) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Updates only add new chapters. Your saved chapters and '
+                    'progress stay.',
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

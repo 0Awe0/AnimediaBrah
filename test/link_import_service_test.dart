@@ -378,4 +378,163 @@ void main() {
     expect(preview.isUpdate, isTrue);
     expect(preview.existingEntryId, id);
   });
+
+  ExtractedPage seriesPageWithPages({int chapterCount = 2}) {
+    return ExtractedPage(
+      url: Uri.parse('https://example.com/manga/lantern'),
+      title: 'The Lantern Library',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      coverUrl: Uri.parse('https://example.com/lantern.jpg'),
+      description: 'A cozy mystery under paper moons.',
+      imageUrls: const ['https://example.com/pages/1.jpg'],
+      textContent: 'A quiet page under the lanterns. ' * 20,
+      chapters: [
+        for (var number = 1; number <= chapterCount; number++)
+          ExtractedChapter(
+            title: 'Chapter $number',
+            number: '$number',
+            url: Uri.parse('https://example.com/manga/lantern/$number'),
+          ),
+      ],
+    );
+  }
+
+  test('re-importing a series page as one chapter is refused', () async {
+    final series = seriesPageWithPages();
+    final service = serviceFor(series);
+    final uri = Uri.parse('https://example.com/manga/lantern');
+
+    final first = await service.commit(await service.prepare(uri));
+    final libraryId = first.entry.id!;
+    await repository.saveProgress(
+      libraryId: libraryId,
+      chapterId: first.firstChapterId!,
+      progress: 0.5,
+    );
+
+    final update = await service.prepare(uri);
+    expect(update.isUpdate, isTrue);
+
+    await expectLater(
+      service.commit(update, mode: ImportPageMode.singleChapter),
+      throwsA(
+        isA<LinkImportException>().having(
+          (error) => error.message,
+          'message',
+          contains('series page'),
+        ),
+      ),
+    );
+
+    final saved = await repository.findEntry(libraryId);
+    expect(saved!.title, 'The Lantern Library');
+    expect(saved.coverUrl, 'https://example.com/lantern.jpg');
+    final chapters = await repository.chaptersFor(libraryId);
+    expect(chapters.map((chapter) => chapter.url), [
+      'https://example.com/manga/lantern/1',
+      'https://example.com/manga/lantern/2',
+    ]);
+    final history = await repository.historyForChapter(
+      libraryId,
+      first.firstChapterId!,
+    );
+    expect(history!.progress, 0.5);
+  });
+
+  test('a series update keeps the saved title, cover, and progress', () async {
+    final series = seriesPageWithPages(chapterCount: 2);
+    final uri = Uri.parse('https://example.com/manga/lantern');
+    final first = await serviceFor(series).commit(
+      await serviceFor(series).prepare(uri),
+    );
+    final libraryId = first.entry.id!;
+    await repository.setFavorite(libraryId, true);
+    await repository.saveProgress(
+      libraryId: libraryId,
+      chapterId: first.firstChapterId!,
+      progress: 0.4,
+    );
+
+    final changedPage = ExtractedPage(
+      url: uri,
+      title: 'Chapter 2 - The Lantern Library',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      coverUrl: Uri.parse('https://example.com/new-cover.jpg'),
+      description: 'A different page description.',
+      imageUrls: const ['https://example.com/pages/9.jpg'],
+      chapters: [
+        for (var number = 1; number <= 3; number++)
+          ExtractedChapter(
+            title: 'Chapter $number',
+            number: '$number',
+            url: Uri.parse('https://example.com/manga/lantern/$number'),
+          ),
+      ],
+    );
+    final service = serviceFor(changedPage);
+    final result = await service.commit(await service.prepare(uri));
+
+    expect(result.updated, isTrue);
+    expect(result.addedChapterCount, 1);
+    expect(result.entry.title, 'The Lantern Library');
+    expect(result.entry.coverUrl, 'https://example.com/lantern.jpg');
+    expect(result.entry.description, 'A cozy mystery under paper moons.');
+    expect(result.entry.isFavorite, isTrue);
+
+    final history = await repository.historyForChapter(
+      libraryId,
+      first.firstChapterId!,
+    );
+    expect(history!.progress, 0.4);
+  });
+
+  test('a series update adds only the new chapters', () async {
+    final service = serviceFor(seriesPageWithPages(chapterCount: 2));
+    final first = await service.commit(
+      await service.prepare(Uri.parse('https://example.com/manga/lantern')),
+    );
+
+    final grown = serviceFor(seriesPageWithPages(chapterCount: 3));
+    final update = await grown.prepare(
+      Uri.parse('https://example.com/manga/lantern'),
+    );
+    final result = await grown.commit(update);
+
+    expect(result.chapterCount, 3);
+    expect(result.addedChapterCount, 1);
+    expect(
+      (await repository.chaptersFor(first.entry.id!)).first.id,
+      first.firstChapterId,
+    );
+  });
+
+  test('re-importing a one-shot page keeps one chapter', () async {
+    final page = ExtractedPage(
+      url: Uri.parse('https://example.com/manga/paper-moon'),
+      title: 'Paper Moon Club',
+      extractorId: 'test-site',
+      kindHint: ExtractedKind.manga,
+      imageUrls: const [
+        'https://example.com/pages/1.jpg',
+        'https://example.com/pages/2.jpg',
+      ],
+      textContent: 'A one-shot story under paper moons. ' * 10,
+    );
+    final service = serviceFor(page);
+
+    final first = await service.commit(
+      await service.prepare(page.url),
+      mode: ImportPageMode.singleChapter,
+    );
+    final second = await service.commit(
+      await service.prepare(page.url),
+      mode: ImportPageMode.singleChapter,
+    );
+
+    expect(second.entry.id, first.entry.id);
+    expect(second.chapterCount, 1);
+    expect(second.addedChapterCount, 0);
+  });
 }

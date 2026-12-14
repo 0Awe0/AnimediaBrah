@@ -47,13 +47,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     );
     if (!mounted || result == null) return;
     final titleId = result.entry.id;
+    final added = result.addedChapterCount;
+    final String message;
+    if (!result.updated) {
+      message = 'Added "${result.entry.title}" to your library';
+    } else if (added > 0) {
+      message =
+          'Updated "${result.entry.title}" · '
+          '+$added ${added == 1 ? 'chapter' : 'chapters'}';
+    } else {
+      message = 'Updated "${result.entry.title}" · no new chapters';
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          result.updated
-              ? 'Updated "${result.entry.title}"'
-              : 'Added "${result.entry.title}" to your library',
-        ),
+        content: Text(message),
         action: titleId == null
             ? null
             : SnackBarAction(

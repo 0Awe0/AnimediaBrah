@@ -151,11 +151,18 @@ class LinkImportResult {
     required this.entry,
     required this.chapterCount,
     required this.updated,
+    this.addedChapterCount = 0,
     this.firstChapterId,
   });
 
   final LibraryEntry entry;
+
+  /// Every chapter the title has after the import.
   final int chapterCount;
+
+  /// Chapters this import added. Re-imports can add none.
+  final int addedChapterCount;
+
   final bool updated;
 
   /// First saved chapter, so the caller can jump straight into the reader.
@@ -229,33 +236,73 @@ class LinkImportService {
       throw LinkImportException(_emptyMessage(preview, mode));
     }
 
-    final chapters = preview.chaptersFor(mode);
-    final draft = LibraryEntry(
-      title: preview.title,
-      type: selectedType,
-      sourceUrl: preview.url.toString(),
-      siteName: preview.siteName,
-      coverUrl: preview.coverUrl?.toString(),
-      description: preview.description,
-      author: preview.author,
-    );
+    final existing = preview.existingEntryId == null
+        ? null
+        : await repository.findEntry(preview.existingEntryId!);
 
-    final id = await repository.saveEntry(draft);
-    if (preview.resolvedMode(mode) == ImportPageMode.series) {
-      await repository.mergeChapters(id, chapters);
-    } else {
-      await repository.replaceChapters(id, chapters);
+    // The page is matched by URL, so an update in single-chapter mode can only
+    // happen when the user pasted the title's own page again. Saving that as
+    // "one chapter" would replace the whole chapter list.
+    if (existing != null &&
+        preview.resolvedMode(mode) == ImportPageMode.singleChapter &&
+        (await repository.chaptersFor(existing.id!)).length > 1) {
+      throw const LinkImportException(
+        'This page is already your series page. Use "Chapter list" to check '
+        'for new chapters.',
+      );
     }
+
+    final chapters = preview.chaptersFor(mode);
+    final draft = _draftFor(preview, selectedType, existing);
+    final id = await repository.saveEntry(draft);
+    // Merging is safe on a fresh title too: the chapter list starts empty and
+    // every draft is appended. On updates it keeps ids, progress, and order.
+    final added = await repository.mergeChapters(id, chapters);
     final saved = await repository.findEntry(id) ?? draft.copyWith(id: id);
     final savedChapters = await repository.chaptersFor(id);
 
     return LinkImportResult(
       entry: saved,
-      chapterCount: chapters.length,
-      updated: preview.isUpdate,
+      chapterCount: savedChapters.length,
+      addedChapterCount: added.length,
+      updated: existing != null,
       firstChapterId: savedChapters.isEmpty ? null : savedChapters.first.id,
     );
   }
+
+  /// Builds the entry to save, keeping anything the user already has for an
+  /// existing title. Page metadata only fills gaps, so a chapter page can never
+  /// rename a series or swap its cover.
+  LibraryEntry _draftFor(
+    LinkImportPreview preview,
+    ContentType type,
+    LibraryEntry? existing,
+  ) {
+    if (existing == null) {
+      return LibraryEntry(
+        title: preview.title,
+        type: type,
+        sourceUrl: preview.url.toString(),
+        siteName: preview.siteName,
+        coverUrl: preview.coverUrl?.toString(),
+        description: preview.description,
+        author: preview.author,
+      );
+    }
+
+    return existing.copyWith(
+      siteName: _blank(existing.siteName) ? preview.siteName : existing.siteName,
+      coverUrl: _blank(existing.coverUrl)
+          ? preview.coverUrl?.toString()
+          : existing.coverUrl,
+      description: _blank(existing.description)
+          ? preview.description
+          : existing.description,
+      author: _blank(existing.author) ? preview.author : existing.author,
+    );
+  }
+
+  static bool _blank(String? value) => value == null || value.trim().isEmpty;
 
   String _emptyMessage(LinkImportPreview preview, ImportPageMode mode) {
     final resolved = resolveImportMode(
