@@ -53,41 +53,53 @@ class _SplashScreenState extends State<SplashScreen>
         container: true,
         label: '${AppInfo.name} is starting',
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xxl),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FadeTransition(
-                  opacity: _fade,
-                  child: ScaleTransition(
-                    scale: _scale,
-                    child: const AppLogo(size: 132, glow: true),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                FadeTransition(
-                  opacity: _fade,
-                  child: Text(
-                    AppInfo.name,
-                    style: AppTypography.wordmark.copyWith(
-                      color: colors.textPrimary,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.xxl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FadeTransition(
+                      opacity: _fade,
+                      child: ScaleTransition(
+                        scale: _scale,
+                        child: const Center(
+                          child: AppLogo(size: 132, glow: true),
+                        ),
+                      ),
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                FadeTransition(
-                  opacity: _fade,
-                  child: Text(
-                    AppInfo.tagline,
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
+                    const SizedBox(height: AppSpacing.xl),
+                    FadeTransition(
+                      opacity: _fade,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          AppInfo.name,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.wordmark.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
                     ),
-                    textAlign: TextAlign.center,
-                  ),
+                    const SizedBox(height: AppSpacing.xs),
+                    FadeTransition(
+                      opacity: _fade,
+                      child: Text(
+                        AppInfo.tagline,
+                        textAlign: TextAlign.center,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

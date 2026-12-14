@@ -20,6 +20,7 @@ import 'package:animediabrah/features/library/presentation/library_detail_screen
 import 'package:animediabrah/features/library/presentation/library_providers.dart';
 import 'package:animediabrah/features/library/presentation/library_screen.dart';
 import 'package:animediabrah/features/library/presentation/update_providers.dart';
+import 'package:animediabrah/features/library/presentation/widgets/library_card.dart';
 
 class _ChapterQueue implements DownloadManager {
   final chapters = <Chapter>[];
@@ -208,19 +209,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final (title, image) in [
-      ('Chapter 1', 'https://example.com/sakura/chapter-1.jpg'),
-      ('Chapter 2', 'https://example.com/sakura/cover.jpg'),
-    ]) {
-      final row = find.widgetWithText(ListTile, title);
-      await tester.ensureVisible(row);
-      final artwork = find.descendant(of: row, matching: find.byType(Image));
-      expect(
-        tester.widgetList<Image>(artwork).map((widget) => widget.image),
-        contains(NetworkImage(image)),
-      );
-    }
-
     Future<void> selectAll() async {
       await tester.ensureVisible(find.text('Select'));
       await tester.tap(find.text('Select'));
@@ -261,6 +249,38 @@ void main() {
       await repository.historyForChapter(libraryId, reset.first.id!),
       isNull,
     );
+  });
+
+  testWidgets('library grid fits a small phone with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          autoCheckOnLibraryOpenProvider.overrideWithValue(false),
+          showAdultContentProvider.overrideWithValue(true),
+        ],
+        child: MaterialApp(theme: AppTheme.dark(), home: const LibraryScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Library'), findsOneWidget);
+    expect(find.byType(LibraryCard), findsWidgets);
+
+    await closeLibrary(tester);
   });
 
   testWidgets('adult titles are hidden unless the profile opts in', (

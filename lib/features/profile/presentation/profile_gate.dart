@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../app/app.dart';
 import '../../../app/providers.dart';
+import '../../../core/constants/app_info.dart';
 import '../../../core/storage/app_paths.dart';
 import '../../../core/storage/profile_store.dart';
 import '../../../core/theme/app_icons.dart';
@@ -220,9 +221,32 @@ class _ProfileGateState extends State<ProfileGate> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              const Center(child: AppLogo(size: 76)),
+              Column(
+                children: [
+                  const AppLogo(size: 76),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    AppInfo.name,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.wordmark.copyWith(
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    AppInfo.tagline,
+                    textAlign: TextAlign.center,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
-              if (_error case final error?) Text(error),
+              if (_error case final error?) ...[
+                Text(error, textAlign: TextAlign.center),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               if (_busy) const LinearProgressIndicator(),
               for (final profile in _profiles)
                 ListTile(

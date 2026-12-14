@@ -46,11 +46,11 @@ class LibraryCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           item.statusLabel,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: context.textTheme.bodySmall?.copyWith(
             color: colors.textSecondary,
-            height: 1.2,
+            height: 1.25,
           ),
         ),
       ],
@@ -76,6 +76,11 @@ class LibraryCard extends StatelessWidget {
   Widget _buildCover(BuildContext context) {
     final radius = BorderRadius.circular(AppRadii.cover);
     final glow = contentPalette(item.entry.type, item.entry.title);
+    final cover = item.entry.coverUrl?.trim();
+    final chapterArt = item.chapters.reversed
+        .map((chapter) => chapter.thumbnailUrl?.trim())
+        .firstWhere((url) => url != null && url.isNotEmpty, orElse: () => null);
+    final artwork = cover != null && cover.isNotEmpty ? cover : chapterArt;
 
     return ClipRRect(
       borderRadius: radius,
@@ -98,9 +103,9 @@ class LibraryCard extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.22),
             ),
           ),
-          if (item.entry.coverUrl != null)
+          if (artwork != null)
             Image.network(
-              item.entry.coverUrl!,
+              artwork,
               fit: BoxFit.cover,
               filterQuality: FilterQuality.medium,
               errorBuilder: (context, error, stackTrace) =>
