@@ -283,6 +283,78 @@ void main() {
     await closeLibrary(tester);
   });
 
+  testWidgets('library grid fits a very narrow phone with huge text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(280, 600);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          autoCheckOnLibraryOpenProvider.overrideWithValue(false),
+          showAdultContentProvider.overrideWithValue(true),
+        ],
+        child: MaterialApp(theme: AppTheme.dark(), home: const LibraryScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(LibraryCard), findsWidgets);
+
+    await closeLibrary(tester);
+  });
+
+  testWidgets('title details fit a small phone with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 520);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    final entry = (await repository.libraryOnce()).firstWhere(
+      (entry) => entry.type == ContentType.manga,
+    );
+    final chapters = await repository.chaptersFor(entry.id!);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(repository),
+          libraryOverviewProvider.overrideWithValue(
+            AsyncData([LibraryItem(entry: entry, chapters: chapters)]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: LibraryDetailScreen(libraryId: entry.id!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pump();
+    expect(find.text('Chapter 1'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('adult titles are hidden unless the profile opts in', (
     tester,
   ) async {

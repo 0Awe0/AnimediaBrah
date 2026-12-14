@@ -29,7 +29,11 @@ class LibraryDetailScreen extends ConsumerWidget {
         .firstOrNull;
     return Scaffold(
       appBar: AppBar(
-        title: Text(item?.entry.title ?? 'Title details'),
+        title: Text(
+          item?.entry.title ?? 'Title details',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (item != null)
             PopupMenuButton<_DetailAction>(
@@ -238,17 +242,29 @@ class _TitleSummary extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           if (resume != null) ...[
-            FilledButton.icon(
+            FilledButton(
               onPressed: () => onOpen(resume),
-              icon: const Icon(AppIcons.play),
-              label: Text(
-                item.isStarted
-                    ? video
-                          ? 'Continue watching'
-                          : 'Continue reading'
-                    : video
-                    ? 'Watch from the start'
-                    : 'Read from the start',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(AppIcons.play, size: 20),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      item.isStarted
+                          ? video
+                                ? 'Continue watching'
+                                : 'Continue reading'
+                          : video
+                          ? 'Watch from the start'
+                          : 'Read from the start',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.xs),

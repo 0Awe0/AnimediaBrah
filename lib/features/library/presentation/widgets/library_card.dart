@@ -59,15 +59,15 @@ class LibraryCard extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: _semanticLabel,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: AppRadii.cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onMenu,
-          borderRadius: AppRadii.cardRadius,
-          child: card,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onMenu,
+            borderRadius: AppRadii.cardRadius,
+            child: card,
+          ),
         ),
       ),
     );
@@ -243,13 +243,17 @@ class LibraryCard extends StatelessWidget {
         children: [
           Icon(AppIcons.check, size: 11, color: colors.success),
           const SizedBox(width: 3),
-          Text(
-            item.downloadedCount == 1
-                ? 'Offline'
-                : '${item.downloadedCount} offline',
-            style: context.textTheme.labelSmall?.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              item.downloadedCount == 1
+                  ? 'Offline'
+                  : '${item.downloadedCount} offline',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.labelSmall?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -271,11 +275,15 @@ class LibraryCard extends StatelessWidget {
         children: [
           Icon(AppIcons.sparkle, size: 10, color: colors.onPrimary),
           const SizedBox(width: 2),
-          Text(
-            '${item.newChapterCount} new',
-            style: context.textTheme.labelSmall?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: FontWeight.w800,
+          Flexible(
+            child: Text(
+              '${item.newChapterCount} new',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.labelSmall?.copyWith(
+                color: colors.onPrimary,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
