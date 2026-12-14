@@ -33,7 +33,13 @@ class _RecordingNotifications implements NotificationService {
   String? body;
 
   @override
+  Stream<String> get routes => const Stream.empty();
+
+  @override
   Future<void> initialize() async {}
+
+  @override
+  Future<String?> initialRoute() async => null;
 
   @override
   Future<bool> requestPermission() async => true;

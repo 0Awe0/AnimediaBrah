@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -17,7 +18,12 @@ class LocalNotificationService implements NotificationService {
   static const String _channelId = 'animediabrah_library_updates';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final StreamController<String> _routes = StreamController<String>.broadcast();
   Future<bool>? _initialization;
+  Future<String?>? _launchRoute;
+
+  @override
+  Stream<String> get routes => _routes.stream;
 
   @override
   Future<void> initialize() async {
@@ -49,10 +55,49 @@ class LocalNotificationService implements NotificationService {
           android: android,
           windows: windows,
         ),
+        onDidReceiveNotificationResponse: _onTap,
       );
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Sends a warm notification tap to the app's route listener.
+  void _onTap(NotificationResponse response) {
+    final route = _routeFor(response.payload);
+    if (route != null && !_routes.isClosed) {
+      _routes.add(route);
+    }
+  }
+
+  static String? _routeFor(String? payload) {
+    final route = payload?.trim();
+    if (route == null || route.isEmpty || !route.startsWith('/')) {
+      return null;
+    }
+    return route;
+  }
+
+  @override
+  Future<String?> initialRoute() {
+    final cached = _launchRoute;
+    if (cached != null) {
+      return cached;
+    }
+    return _launchRoute = _readLaunchRoute();
+  }
+
+  Future<String?> _readLaunchRoute() async {
+    try {
+      await initialize();
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      if (details == null || !details.didNotificationLaunchApp) {
+        return null;
+      }
+      return _routeFor(details.notificationResponse?.payload);
+    } catch (_) {
+      return null;
     }
   }
 

@@ -6,6 +6,7 @@ import '../core/constants/app_info.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_controller.dart';
 import '../features/shell/presentation/widgets/windows_shortcuts.dart';
+import 'notification_route_listener.dart';
 import 'router.dart';
 import 'shared_link_listener.dart';
 
@@ -39,8 +40,10 @@ class AnimediaBrahApp extends ConsumerWidget {
       themeAnimationCurve: AppMotion.softCurve,
       routerConfig: router,
       builder: (context, child) {
-        final body = SharedLinkListener(
-          child: child ?? const SizedBox.shrink(),
+        final body = NotificationRouteListener(
+          child: SharedLinkListener(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
