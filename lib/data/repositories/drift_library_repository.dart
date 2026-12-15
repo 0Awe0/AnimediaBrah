@@ -170,83 +170,166 @@ class DriftLibraryRepository implements LibraryRepository {
     List<ChapterDraft> chapters,
   ) => _db.transaction(() async {
     final existing = await _db.chaptersFor(libraryId);
-    final incomingUrls = chapters
-        .map((chapter) => chapter.url)
-        .nonNulls
-        .toSet();
-    final knownByUrl = {
-      for (final chapter in existing)
-        if (chapter.url != null) chapter.url!: chapter,
+    if (chapters.isEmpty) {
+      return <ChapterDraft>[];
+    }
+
+    final incomingUrls = {
+      for (final chapter in chapters)
+        if (chapter.url != null) chapter.url!,
     };
-    final movedChapters = <(String?, String), ChapterRow>{};
+    final knownByUrl = <String, ChapterRow>{};
+    final movedByKey = <(String?, String), List<ChapterRow>>{};
     for (final chapter in existing) {
-      if (!incomingUrls.contains(chapter.url)) {
-        movedChapters[(chapter.number, chapter.title.trim().toLowerCase())] =
-            chapter;
+      final url = chapter.url;
+      if (url != null && incomingUrls.contains(url)) {
+        knownByUrl.putIfAbsent(url, () => chapter);
+      } else {
+        final key = (chapter.number, chapter.title.trim().toLowerCase());
+        movedByKey.putIfAbsent(key, () => []).add(chapter);
       }
     }
 
+    final claimed = <int>{};
+    final planned = <({ChapterRow? existing, ChapterDraft? draft})>[];
     final added = <ChapterDraft>[];
-    var position = existing.isEmpty ? 0 : existing.last.position + 1;
+
     for (final draft in chapters) {
       final url = draft.url;
-      final known = knownByUrl[url];
       final thumbnail = draft.thumbnailUrl;
-      if (known != null) {
-        if (thumbnail != null && thumbnail != known.thumbnailUrl) {
-          await (_db.update(_db.chapters)
-                ..where((row) => row.id.equals(known.id)))
-              .write(ChaptersCompanion(thumbnailUrl: Value(thumbnail)));
-          knownByUrl[url!] = known.copyWith(thumbnailUrl: Value(thumbnail));
+      ChapterRow? match;
+      if (url != null) {
+        final candidate = knownByUrl[url];
+        if (candidate != null && claimed.add(candidate.id)) {
+          match = candidate;
         }
-        continue;
       }
       final key = (draft.number, draft.title.trim().toLowerCase());
-      final moved = movedChapters.remove(key);
-      if (moved != null) {
-        if (url != null || thumbnail != null) {
-          await (_db.update(
-            _db.chapters,
-          )..where((row) => row.id.equals(moved.id))).write(
-            ChaptersCompanion(
-              url: url == null ? const Value.absent() : Value(url),
-              thumbnailUrl: thumbnail == null
-                  ? const Value.absent()
-                  : Value(thumbnail),
-            ),
-          );
-          if (url != null) {
-            knownByUrl[url] = moved.copyWith(
-              url: Value(url),
-              thumbnailUrl: Value(thumbnail ?? moved.thumbnailUrl),
-            );
+      final keyed = movedByKey[key];
+      if (match == null && keyed != null) {
+        while (keyed.isNotEmpty) {
+          final candidate = keyed.removeAt(0);
+          if (claimed.add(candidate.id)) {
+            match = candidate;
+            break;
           }
         }
-        continue;
       }
 
-      final row = await _db
+      if (match != null) {
+        final matchUrl = match.url;
+        final urlChanged = url != null && url != matchUrl;
+        final thumbnailChanged =
+            thumbnail != null && thumbnail != match.thumbnailUrl;
+        if (urlChanged || thumbnailChanged) {
+          await (_db.update(
+            _db.chapters,
+          )..where((row) => row.id.equals(match!.id))).write(
+            ChaptersCompanion(
+              url: urlChanged ? Value(url) : const Value.absent(),
+              thumbnailUrl: thumbnailChanged
+                  ? Value(thumbnail)
+                  : const Value.absent(),
+            ),
+          );
+        }
+        planned.add((existing: match, draft: null));
+      } else {
+        planned.add((existing: null, draft: draft));
+        added.add(draft);
+      }
+    }
+
+    // Chapters left out of the source page are never deleted. Keep them next
+    // to their neighbours from the saved order so a partial source page only
+    // inserts or reorders the chapters it actually lists.
+    final presentIds = {
+      for (final slot in planned)
+        if (slot.existing != null) slot.existing!.id,
+    };
+    for (var i = 0; i < existing.length; i++) {
+      final chapter = existing[i];
+      if (presentIds.contains(chapter.id)) {
+        continue;
+      }
+      int? insertAt;
+      for (var j = i - 1; j >= 0; j--) {
+        if (!presentIds.contains(existing[j].id)) {
+          continue;
+        }
+        final anchor = _plannedIndexOf(planned, existing[j].id);
+        if (anchor != null) {
+          insertAt = anchor + 1;
+          break;
+        }
+      }
+      if (insertAt == null) {
+        for (var j = i + 1; j < existing.length; j++) {
+          if (!presentIds.contains(existing[j].id)) {
+            continue;
+          }
+          final anchor = _plannedIndexOf(planned, existing[j].id);
+          if (anchor != null) {
+            insertAt = anchor;
+            break;
+          }
+        }
+      }
+      planned.insert(insertAt ?? 0, (existing: chapter, draft: null));
+      presentIds.add(chapter.id);
+    }
+
+    // Move existing rows out of the way first so repositioning never trips the
+    // unique (libraryId, position) key.
+    final maxPosition = existing.fold<int>(
+      -1,
+      (max, row) => row.position > max ? row.position : max,
+    );
+    var temporary = maxPosition + existing.length + chapters.length + 1;
+    for (final chapter in existing) {
+      await (_db.update(_db.chapters)
+            ..where((row) => row.id.equals(chapter.id)))
+          .write(ChaptersCompanion(position: Value(temporary++)));
+    }
+
+    for (var position = 0; position < planned.length; position++) {
+      final slot = planned[position];
+      final matched = slot.existing;
+      if (matched != null) {
+        await (_db.update(_db.chapters)
+              ..where((row) => row.id.equals(matched.id)))
+            .write(ChaptersCompanion(position: Value(position)));
+        continue;
+      }
+      final draft = slot.draft!;
+      await _db
           .into(_db.chapters)
-          .insertReturning(
+          .insert(
             ChaptersCompanion.insert(
               libraryId: libraryId,
               title: draft.title,
-              position: position++,
+              position: position,
               number: Value(draft.number),
-              url: Value(url),
-              thumbnailUrl: Value(thumbnail),
+              url: Value(draft.url),
+              thumbnailUrl: Value(draft.thumbnailUrl),
               durationSeconds: Value(draft.durationSeconds),
             ),
           );
-      if (url != null) {
-        knownByUrl[url] = row;
-      } else {
-        movedChapters[key] = row;
-      }
-      added.add(draft);
     }
     return added;
   });
+
+  int? _plannedIndexOf(
+    List<({ChapterRow? existing, ChapterDraft? draft})> planned,
+    int chapterId,
+  ) {
+    for (var index = 0; index < planned.length; index++) {
+      if (planned[index].existing?.id == chapterId) {
+        return index;
+      }
+    }
+    return null;
+  }
 
   @override
   Future<void> setChapterDownloaded(int chapterId, bool downloaded) =>

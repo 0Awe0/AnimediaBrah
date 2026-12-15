@@ -210,4 +210,108 @@ void main() {
 
     expect(await repository.bookmarksFor(id), isEmpty);
   });
+
+  test(
+    'merging chapters follows the source order and keeps existing ids',
+    () async {
+      final id = await repository.saveEntry(entry);
+      await repository.replaceChapters(id, const [
+        ChapterDraft(
+          title: 'Chapter 1',
+          number: '1',
+          url: 'https://example.com/manga/lantern/1',
+        ),
+        ChapterDraft(
+          title: 'Chapter 2',
+          number: '2',
+          url: 'https://example.com/manga/lantern/2',
+        ),
+        ChapterDraft(
+          title: 'Chapter 3',
+          number: '3',
+          url: 'https://example.com/manga/lantern/3',
+        ),
+      ]);
+      final before = await repository.chaptersFor(id);
+      await repository.saveProgress(
+        libraryId: id,
+        chapterId: before[1].id!,
+        progress: 0.5,
+      );
+
+      final added = await repository.mergeChapters(id, const [
+        ChapterDraft(
+          title: 'Chapter 4',
+          number: '4',
+          url: 'https://example.com/manga/lantern/4',
+        ),
+        ChapterDraft(
+          title: 'Chapter 3',
+          number: '3',
+          url: 'https://example.com/manga/lantern/3',
+        ),
+        ChapterDraft(
+          title: 'Chapter 2',
+          number: '2',
+          url: 'https://example.com/manga/lantern/2',
+        ),
+        ChapterDraft(
+          title: 'Chapter 1',
+          number: '1',
+          url: 'https://example.com/manga/lantern/1',
+        ),
+      ]);
+
+      expect(added.map((chapter) => chapter.number), ['4']);
+      final after = await repository.chaptersFor(id);
+      expect(after.map((chapter) => chapter.number), ['4', '3', '2', '1']);
+      expect(after.map((chapter) => chapter.position), [0, 1, 2, 3]);
+      for (final old in before) {
+        expect(
+          after.singleWhere((chapter) => chapter.url == old.url).id,
+          old.id,
+        );
+      }
+      final history = await repository.historyForChapter(id, before[1].id!);
+      expect(history!.progress, 0.5);
+    },
+  );
+
+  test('merging keeps chapters missing from the source after it', () async {
+    final id = await repository.saveEntry(entry);
+    await repository.replaceChapters(id, const [
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        url: 'https://example.com/manga/lantern/1',
+      ),
+      ChapterDraft(
+        title: 'Chapter 2',
+        number: '2',
+        url: 'https://example.com/manga/lantern/2',
+      ),
+      ChapterDraft(
+        title: 'Chapter 3',
+        number: '3',
+        url: 'https://example.com/manga/lantern/3',
+      ),
+    ]);
+
+    await repository.mergeChapters(id, const [
+      ChapterDraft(
+        title: 'Chapter 3',
+        number: '3',
+        url: 'https://example.com/manga/lantern/3',
+      ),
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        url: 'https://example.com/manga/lantern/1',
+      ),
+    ]);
+
+    final chapters = await repository.chaptersFor(id);
+    expect(chapters.map((chapter) => chapter.number), ['3', '1', '2']);
+    expect(chapters.map((chapter) => chapter.position), [0, 1, 2]);
+  });
 }
