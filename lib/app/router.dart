@@ -14,6 +14,8 @@ import '../features/library/presentation/library_detail_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/profile/presentation/about_screen.dart';
 import '../features/profile/presentation/library_files_screen.dart';
+import '../features/profile/presentation/licenses_screen.dart';
+import '../features/profile/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/settings_screen.dart';
 import '../features/profile/presentation/stats_screen.dart';
@@ -48,6 +50,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/about',
         pageBuilder: (context, state) =>
             _fadePage(context, state, const AboutScreen()),
+      ),
+      GoRoute(
+        path: '/licenses',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const LicensesScreen()),
+      ),
+      GoRoute(
+        path: '/privacy',
+        pageBuilder: (context, state) =>
+            _fadePage(context, state, const PrivacyScreen()),
       ),
       GoRoute(
         path: '/stats',

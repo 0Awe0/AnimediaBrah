@@ -74,7 +74,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   title: Text(actions.profile.name),
                   subtitle: Text(
                     actions.profile.protected
-                        ? 'PIN protected'
+                        ? 'PIN locked in app'
                         : 'Local profile',
                   ),
                 ),
@@ -93,7 +93,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     actions.profile.protected ? 'Change PIN' : 'Set PIN',
                   ),
                   subtitle: const Text(
-                    'Locks access to this profile in the app.',
+                    'Locks the profile screen in the app only; data and '
+                    'backups are not encrypted.',
                   ),
                   onTap: _saving ? null : () => _changePin(actions),
                 ),

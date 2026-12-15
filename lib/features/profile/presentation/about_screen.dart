@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_info.dart';
@@ -35,6 +36,22 @@ class AboutScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               const Text(AppInfo.legalNotice, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  TextButton(
+                    onPressed: () => context.push('/privacy'),
+                    child: const Text('Privacy'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/licenses'),
+                    child: const Text('Open-source licenses'),
+                  ),
+                ],
+              ),
               if (firstRun) ...[
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton(

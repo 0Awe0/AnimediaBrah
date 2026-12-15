@@ -149,9 +149,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => context.push('/library-files'),
                     ),
                     ListTile(
+                      leading: const Icon(AppIcons.lock),
+                      title: const Text('Privacy'),
+                      onTap: () => context.push('/privacy'),
+                    ),
+                    ListTile(
                       leading: const Icon(AppIcons.info),
                       title: const Text('About'),
                       onTap: () => context.push('/about'),
+                    ),
+                    ListTile(
+                      leading: const Icon(AppIcons.bookOpen),
+                      title: const Text('Open-source licenses'),
+                      onTap: () => context.push('/licenses'),
                     ),
                   ],
                 ),
