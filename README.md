@@ -132,11 +132,31 @@ changing the source, or use `flutter run -d <device-id>` to build and launch the
 current code in one step.
 
 The release APK is `build/app/outputs/flutter-apk/app-release.apk`; the bundle
-is `build/app/outputs/bundle/release/app-release.aab`. Use an APK for side-loading
-and an AAB for Google Play. The repo uses debug signing for local release
-builds. Before publishing, follow Flutter's [Android signing instructions](https://docs.flutter.dev/deployment/android#sign-the-app)
-to install an upload key and replace the debug `signingConfig` in
-`android/app/build.gradle.kts`. Keep the keystore and signing credentials out of Git.
+is `build/app/outputs/bundle/release/app-release.aab`. Use an APK for GitHub
+Releases side-loading and an AAB only if you also publish to a store.
+
+Release builds are signed with your own keystore when `android/key.properties`
+exists, and fall back to debug signing for local test builds otherwise. Create
+a keystore once and keep it somewhere safe outside Git:
+
+```powershell
+keytool -genkeypair -v -keystore "$env:USERPROFILE\animediabrah-release.jks" `
+  -alias animediabrah -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then create `android/key.properties` (ignored by `.gitignore`) with:
+
+```properties
+storeFile=C:/Users/YOU/animediabrah-release.jks
+storePassword=YOUR_STORE_PASSWORD
+keyAlias=animediabrah
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+Never commit the keystore or `key.properties`. For transparency, include the
+corresponding public certificate (`keytool -exportcert -rfc ...`) or rebuild
+instructions in each release, since the MIT license lets anyone rebuild the
+app with their own key.
 
 ## Windows builds (EXE and MSIX)
 
@@ -264,9 +284,21 @@ plugin, and how to register your own.
 ## Legal
 
 AnimediaBrah does not host, include, or recommend any content source. It opens
-links that the user provides and does not bypass DRM or paywalls. Users are
-responsible for respecting copyright and the terms of the sites they visit.
+links that the user provides and does not bypass DRM, paywalls, or logins.
+Users are responsible for respecting copyright and the terms of the sites they
+visit.
+
+AnimediaBrah is an independent project and is not affiliated with or endorsed
+by Brave, AniList, MyAnimeList, MangaUpdates, Google, mpv, FFmpeg, or Flutter.
+
+To report abuse, illegal content, or a trademark problem, open an issue on the
+project's GitHub repository. To report a security vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of filing a public issue. Privacy details
+are in [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-License terms are not final yet. See [LICENSE](LICENSE).
+AnimediaBrah is released under the [MIT License](LICENSE). Third-party fonts,
+icons, playback libraries, and packages remain under their own licenses; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), the files in
+`assets/licenses/`, and **Settings → Open-source licenses** inside the app.
