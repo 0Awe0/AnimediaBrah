@@ -59,6 +59,32 @@ Future<String?> toggleDownloadPause(
   }
 }
 
+/// Pauses every active and queued download.
+Future<String?> pauseAllDownloads(DownloadManager manager) async {
+  try {
+    final count = await manager.pauseAll();
+    if (count == 0) {
+      return 'No active downloads to pause.';
+    }
+    return 'Paused $count ${count == 1 ? 'download' : 'downloads'}.';
+  } catch (_) {
+    return "Couldn't pause the downloads. Try again in a moment.";
+  }
+}
+
+/// Requeues every paused download.
+Future<String?> resumePausedDownloads(DownloadManager manager) async {
+  try {
+    final count = await manager.resumePaused();
+    if (count == 0) {
+      return 'No paused downloads to resume.';
+    }
+    return 'Resumed $count ${count == 1 ? 'download' : 'downloads'}.';
+  } catch (_) {
+    return "Couldn't resume the paused downloads. Try again in a moment.";
+  }
+}
+
 /// Requeues a failed download.
 Future<String?> retryDownload(
   DownloadManager manager,

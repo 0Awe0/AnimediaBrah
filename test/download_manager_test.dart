@@ -275,6 +275,50 @@ seg_1.ts
     expect(updatedChapter!.isDownloaded, isFalse);
   });
 
+  test('pauses every queued download and resumes them together', () async {
+    await library.replaceChapters(entry.id!, const [
+      ChapterDraft(
+        title: 'Chapter 1',
+        number: '1',
+        url: 'https://example.com/lantern/1',
+      ),
+      ChapterDraft(
+        title: 'Chapter 2',
+        number: '2',
+        url: 'https://example.com/lantern/2',
+      ),
+    ]);
+    final chapters = await library.chaptersFor(entry.id!);
+    network.unmetered = false;
+    content.manga = MangaContent(
+      pages: [Uri.parse('https://cdn.example.com/1.jpg')],
+    );
+
+    await manager.enqueue(entry: entry, chapter: chapters[0]);
+    await manager.enqueue(entry: entry, chapter: chapters[1]);
+    await manager.processQueue();
+    expect(
+      (await downloads.downloadsOnce()).map((task) => task.status),
+      everyElement(DownloadStatus.queued),
+    );
+
+    expect(await manager.pauseAll(), 2);
+    expect(
+      (await downloads.downloadsOnce()).map((task) => task.status),
+      everyElement(DownloadStatus.paused),
+    );
+    await manager.processQueue();
+    expect(client.downloads, isEmpty);
+
+    expect(await manager.resumePaused(), 2);
+    network.unmetered = true;
+    await manager.processQueue();
+    expect(
+      (await downloads.downloadsOnce()).map((task) => task.status),
+      everyElement(DownloadStatus.completed),
+    );
+  });
+
   test('re-enqueueing a saved chapter reuses the completed row', () async {
     content.manga = MangaContent(
       pages: [Uri.parse('https://cdn.example.com/1.jpg')],

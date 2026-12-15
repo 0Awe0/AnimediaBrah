@@ -67,6 +67,7 @@ class DownloadManager {
   Future<void>? _running;
   bool _disposed = false;
   bool _recovered = false;
+  bool _queuePaused = false;
 
   Stream<List<DownloadTask>> watchDownloads() => _repository.watchDownloads();
 
@@ -95,6 +96,7 @@ class DownloadManager {
     if (existing?.status == DownloadStatus.downloading) {
       return existing!;
     }
+    _queuePaused = false;
     if (existing?.status == DownloadStatus.queued) {
       unawaited(processQueue());
       unawaited(_scheduler.requestRun());
@@ -162,16 +164,23 @@ class DownloadManager {
       return;
     }
 
-    while (!_disposed) {
+    while (!_disposed && !_queuePaused) {
       final next = await _repository.nextQueued();
       final id = next?.id;
       if (next == null || id == null) {
+        break;
+      }
+      if (_queuePaused) {
         break;
       }
 
       final claimed = await _repository.claim(id);
       if (!claimed) {
         continue;
+      }
+      if (_queuePaused) {
+        await _markPaused(id);
+        break;
       }
 
       await _runTask(next);
@@ -186,7 +195,55 @@ class DownloadManager {
     );
   }
 
+  /// Pauses every queued and active download and stops claiming new work.
+  Future<int> pauseAll() async {
+    _queuePaused = true;
+    final tasks = await _repository.downloadsOnce();
+    var paused = 0;
+    for (final task in tasks) {
+      final id = task.id;
+      if (id == null) {
+        continue;
+      }
+      if (task.status != DownloadStatus.queued &&
+          task.status != DownloadStatus.downloading) {
+        continue;
+      }
+      _cancellations[id]?.cancel();
+      await _repository.update(
+        id,
+        const DownloadUpdate(status: DownloadStatus.paused, clearError: true),
+      );
+      paused++;
+    }
+    return paused;
+  }
+
+  /// Requeues every paused download and starts the queue again.
+  Future<int> resumePaused() async {
+    final tasks = await _repository.downloadsOnce();
+    var resumed = 0;
+    for (final task in tasks) {
+      final id = task.id;
+      if (id == null || task.status != DownloadStatus.paused) {
+        continue;
+      }
+      await _repository.update(
+        id,
+        const DownloadUpdate(status: DownloadStatus.queued, clearError: true),
+      );
+      resumed++;
+    }
+    if (resumed > 0) {
+      _queuePaused = false;
+      unawaited(processQueue());
+      unawaited(_scheduler.requestRun());
+    }
+    return resumed;
+  }
+
   Future<void> resume(int id) async {
+    _queuePaused = false;
     await _repository.update(
       id,
       const DownloadUpdate(status: DownloadStatus.queued, clearError: true),

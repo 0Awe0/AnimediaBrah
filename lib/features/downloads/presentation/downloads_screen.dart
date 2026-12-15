@@ -28,6 +28,26 @@ class DownloadsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Downloads'),
         actions: [
+          if (groups.active.isNotEmpty)
+            IconButton(
+              key: const Key('downloads-pause-all'),
+              tooltip: 'Pause all',
+              onPressed: () => _run(
+                context,
+                () => pauseAllDownloads(ref.read(downloadManagerProvider)),
+              ),
+              icon: const Icon(AppIcons.pause),
+            ),
+          if (groups.paused.isNotEmpty)
+            IconButton(
+              key: const Key('downloads-resume-all'),
+              tooltip: 'Resume paused',
+              onPressed: () => _run(
+                context,
+                () => resumePausedDownloads(ref.read(downloadManagerProvider)),
+              ),
+              icon: const Icon(AppIcons.play),
+            ),
           IconButton(
             key: const Key('downloads-storage-button'),
             tooltip: 'Storage manager',
@@ -59,6 +79,19 @@ class DownloadsScreen extends ConsumerWidget {
         ),
       },
     );
+  }
+
+  Future<void> _run(
+    BuildContext context,
+    Future<String?> Function() action,
+  ) async {
+    final message = await action();
+    if (message == null || !context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openStorage(BuildContext context) {

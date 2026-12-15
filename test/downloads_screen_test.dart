@@ -43,6 +43,18 @@ class _FakeManager implements DownloadManager {
   Future<void> pause(int id) async => calls.add('pause:$id');
 
   @override
+  Future<int> pauseAll() async {
+    calls.add('pauseAll');
+    return 2;
+  }
+
+  @override
+  Future<int> resumePaused() async {
+    calls.add('resumeAll');
+    return 2;
+  }
+
+  @override
   Future<void> resume(int id) async => calls.add('resume:$id');
 
   @override
@@ -206,6 +218,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(manager.calls, ['pause:1', 'resume:2', 'retry:3', 'remove:4']);
+  });
+
+  testWidgets('pause all and resume all buttons call the queue', (
+    tester,
+  ) async {
+    await pumpScreen(tester, [
+      _task(id: 1, chapterTitle: 'Chapter 12', status: DownloadStatus.queued),
+      _task(id: 2, chapterTitle: 'Chapter 4', status: DownloadStatus.paused),
+    ]);
+
+    await tester.tap(find.byKey(const Key('downloads-pause-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paused 2 downloads.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('downloads-resume-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Resumed 2 downloads.'), findsOneWidget);
+    expect(manager.calls, ['pauseAll', 'resumeAll']);
   });
 
   testWidgets('the storage manager clears finished downloads', (tester) async {
