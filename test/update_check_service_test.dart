@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,6 +30,40 @@ class _PageExtractor implements ContentExtractor {
 
   @override
   Future<ExtractedPage> extract(Uri uri) async => page;
+}
+
+class _CountingExtractor implements ContentExtractor {
+  _CountingExtractor({this.failure});
+
+  final ExtractorException Function(Uri uri)? failure;
+  int calls = 0;
+
+  @override
+  String get id => 'counting-test';
+
+  @override
+  String get displayName => 'Counting test';
+
+  @override
+  String get description => 'Counts requests and optionally fails.';
+
+  @override
+  bool canHandle(Uri uri) => true;
+
+  @override
+  Future<ExtractedPage> extract(Uri uri) async {
+    calls++;
+    final fail = failure;
+    if (fail != null) {
+      throw fail(uri);
+    }
+    return ExtractedPage(
+      url: uri,
+      title: 'Page',
+      extractorId: id,
+      kindHint: ExtractedKind.manga,
+    );
+  }
 }
 
 class _FailingExtractor implements ContentExtractor {
@@ -278,5 +314,98 @@ void main() {
     expect(result.failures, hasLength(1));
     expect(result.failures.single.message, contains('no web page'));
     expect((await repository.findEntry(id))!.lastCheckedAt, isNull);
+  });
+
+  test('spaces requests to the same host with jitter', () async {
+    await repository.saveEntry(
+      const LibraryEntry(
+        title: 'First',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/one',
+      ),
+    );
+    await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Second',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/two',
+      ),
+    );
+    await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Other host',
+        type: ContentType.manga,
+        sourceUrl: 'https://other.example/three',
+      ),
+    );
+    final waits = <Duration>[];
+    final extractor = _CountingExtractor();
+    final service = UpdateCheckService(
+      registry: ExtractorRegistry(fallback: extractor),
+      repository: repository,
+      now: () => now,
+      random: Random(1),
+      hostDelay: const Duration(seconds: 2),
+      hostJitter: 0.5,
+      wait: (duration) async {
+        waits.add(duration);
+        now = now.add(duration);
+      },
+    );
+
+    final result = await service.checkAll();
+
+    expect(result.failures, isEmpty);
+    expect(extractor.calls, 3);
+    expect(waits, hasLength(1));
+    expect(waits.single.inMilliseconds, inInclusiveRange(2000, 3000));
+  });
+
+  test('a rate-limited host is paused and skipped until later', () async {
+    await repository.saveEntry(
+      const LibraryEntry(
+        title: 'First',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/one',
+      ),
+    );
+    await repository.saveEntry(
+      const LibraryEntry(
+        title: 'Second',
+        type: ContentType.manga,
+        sourceUrl: 'https://example.com/two',
+      ),
+    );
+    final waits = <Duration>[];
+    final extractor = _CountingExtractor(
+      failure: (_) => const ExtractorException(
+        'The site asked us to slow down.',
+        statusCode: 429,
+        retryAfter: Duration(minutes: 5),
+      ),
+    );
+    final service = UpdateCheckService(
+      registry: ExtractorRegistry(fallback: extractor),
+      repository: repository,
+      now: () => now,
+      wait: (duration) async {
+        waits.add(duration);
+        now = now.add(duration);
+      },
+    );
+
+    final first = await service.checkAll();
+    expect(extractor.calls, 1);
+    expect(first.failures, hasLength(2));
+    expect(first.failures.last.message, contains('Skipped example.com'));
+    expect(waits, isEmpty);
+
+    final second = await service.checkAll();
+    expect(extractor.calls, 1);
+    expect(second.failures, hasLength(2));
+
+    now = now.add(const Duration(minutes: 6));
+    await service.checkAll();
+    expect(extractor.calls, 2);
   });
 }
