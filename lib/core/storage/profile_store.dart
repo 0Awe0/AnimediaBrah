@@ -124,3 +124,8 @@ class ProfileStore {
     await temp.rename(_file.path);
   }
 }
+
+/// Whether the main profile is locked, in which case background workers must
+/// leave its data alone until the user unlocks the app.
+bool mainProfileProtected(Iterable<LocalProfile> profiles) =>
+    profiles.any((profile) => profile.isMain && profile.protected);

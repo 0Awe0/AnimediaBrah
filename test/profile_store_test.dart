@@ -21,4 +21,13 @@ void main() {
     expect(await locked.accepts('0124'), isFalse);
     expect((await locked.withPin('')).protected, isFalse);
   });
+
+  test('only locking the main profile pauses background work', () async {
+    final main = LocalProfile.main;
+    final lockedMain = await main.withPin('0123');
+    final lockedOther = await LocalProfile.create('Other').withPin('0123');
+
+    expect(mainProfileProtected([main, lockedOther]), isFalse);
+    expect(mainProfileProtected([lockedMain, lockedOther]), isTrue);
+  });
 }

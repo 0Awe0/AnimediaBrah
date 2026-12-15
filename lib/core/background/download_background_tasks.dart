@@ -31,6 +31,15 @@ void downloadCallbackDispatcher() {
 
 Future<bool> _runDownloadQueue() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final profiles = await ProfileStore(await appDataDirectory()).load();
+    if (mainProfileProtected(profiles)) {
+      return true;
+    }
+  } catch (_) {
+    return false;
+  }
+
   final database = AppDatabase();
   final manager = createDownloadManager(
     database: database,
@@ -56,7 +65,7 @@ Future<bool> _runUpdateCheck() async {
 
   try {
     final profiles = await ProfileStore(await appDataDirectory()).load();
-    if (profiles.any((profile) => profile.isMain && profile.protected)) {
+    if (mainProfileProtected(profiles)) {
       return true;
     }
     await coordinator.checkIfEnabled();
