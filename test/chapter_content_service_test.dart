@@ -161,4 +161,40 @@ void main() {
       throwsA(isA<ChapterContentException>()),
     );
   });
+
+  test('extracted video links must be web addresses', () async {
+    final service = serviceFor(
+      ExtractedPage(
+        url: base,
+        title: 'Episode 1',
+        extractorId: 'fake-site',
+        video: ExtractedVideo(url: Uri.parse('file:///C:/secret.mp4')),
+      ),
+    );
+
+    expect(
+      () => service.loadVideo(chapterWith(base.toString())),
+      throwsA(
+        isA<ChapterContentException>().having(
+          (error) => error.message,
+          'message',
+          contains("isn't a web address"),
+        ),
+      ),
+    );
+  });
+
+  test('image links without a host are dropped', () async {
+    final service = serviceFor(
+      ExtractedPage(
+        url: base,
+        title: 'Lantern 1',
+        extractorId: 'fake-site',
+        imageUrls: ['https:///no-host.jpg', 'https://example.com/pages/1.jpg'],
+      ),
+    );
+
+    final content = await service.loadManga(chapterWith(base.toString()));
+    expect(content.pages, [Uri.parse('https://example.com/pages/1.jpg')]);
+  });
 }

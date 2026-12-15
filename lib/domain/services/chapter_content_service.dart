@@ -35,7 +35,10 @@ class ChapterContentService implements OfflineContentLoader {
     final pages = <Uri>[for (final raw in page.imageUrls) ?_webUri(raw)];
 
     if (pages.isEmpty && _isImage(page.url)) {
-      pages.add(page.url);
+      final fallback = _webUri(page.url.toString());
+      if (fallback != null) {
+        pages.add(fallback);
+      }
     }
 
     if (pages.isEmpty) {
@@ -84,9 +87,14 @@ class ChapterContentService implements OfflineContentLoader {
         'page in the browser, then add it again.',
       );
     }
-
+    final videoUrl = _webUri(video.url.toString());
+    if (videoUrl == null) {
+      throw const ChapterContentException(
+        "This page's video link isn't a web address this app can play.",
+      );
+    }
     return VideoContent(
-      url: video.url,
+      url: videoUrl,
       title: page.title,
       mimeType: video.mimeType,
     );
@@ -122,7 +130,9 @@ class ChapterContentService implements OfflineContentLoader {
 
   Uri? _webUri(String raw) {
     final uri = Uri.tryParse(raw.trim());
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
       return null;
     }
     return uri;
