@@ -35,6 +35,14 @@ class LocalProfile {
   Directory directory(Directory root) =>
       isMain ? root : Directory(p.join(root.path, 'profiles', id));
 
+  LocalProfile renamed(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw const FormatException('Enter a name for the profile.');
+    }
+    return LocalProfile(id, trimmed, salt: salt, verifier: verifier);
+  }
+
   Future<LocalProfile> withPin(String pin) async {
     if (pin.isEmpty) return LocalProfile(id, name);
     if (!_pinPattern.hasMatch(pin)) {

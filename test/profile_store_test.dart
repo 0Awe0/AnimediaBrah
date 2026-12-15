@@ -22,6 +22,18 @@ void main() {
     expect((await locked.withPin('')).protected, isFalse);
   });
 
+  test('renaming keeps the id and PIN', () async {
+    final original = await LocalProfile.create('Old name').withPin('0123');
+    final renamed = original.renamed('  New name  ');
+
+    expect(renamed.id, original.id);
+    expect(renamed.name, 'New name');
+    expect(renamed.salt, original.salt);
+    expect(renamed.verifier, original.verifier);
+    expect(await renamed.accepts('0123'), isTrue);
+    expect(() => original.renamed('   '), throwsFormatException);
+  });
+
   test('only locking the main profile pauses background work', () async {
     final main = LocalProfile.main;
     final lockedMain = await main.withPin('0123');

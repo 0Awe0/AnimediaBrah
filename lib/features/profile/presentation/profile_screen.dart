@@ -39,6 +39,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  Future<void> _rename(ProfileActions actions) async {
+    setState(() => _saving = true);
+    try {
+      final name = await showDialog<String>(
+        context: context,
+        builder: (_) => _RenameProfileDialog(initial: actions.profile.name),
+      );
+      if (name == null || !mounted) return;
+      if (name.trim() == actions.profile.name) return;
+      await actions.rename(name);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Profile renamed.')));
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not rename the profile.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -77,6 +102,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ? 'PIN locked in app'
                         : 'Local profile',
                   ),
+                ),
+                ListTile(
+                  key: const Key('profile-rename'),
+                  leading: const Icon(AppIcons.user),
+                  title: const Text('Rename profile'),
+                  onTap: _saving ? null : () => _rename(actions),
                 ),
                 ListTile(
                   leading: const Icon(AppIcons.userCircle),
@@ -141,4 +172,58 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
     );
   }
+}
+
+class _RenameProfileDialog extends StatefulWidget {
+  const _RenameProfileDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameProfileDialog> createState() => _RenameProfileDialogState();
+}
+
+class _RenameProfileDialogState extends State<_RenameProfileDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) {
+      setState(() => _error = 'Enter a name.');
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Rename profile'),
+    content: TextField(
+      key: const Key('profile-rename-field'),
+      autofocus: true,
+      controller: _controller,
+      maxLength: 48,
+      textCapitalization: TextCapitalization.words,
+      decoration: InputDecoration(labelText: 'Profile name', errorText: _error),
+      onSubmitted: (_) => _submit(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('profile-rename-save'),
+        onPressed: _submit,
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

@@ -19,6 +19,7 @@ typedef ProfileActions = ({
   LocalProfile profile,
   VoidCallback switchProfile,
   Future<void> Function(String) changePin,
+  Future<void> Function(String) rename,
 });
 
 final profileActionsProvider = Provider<ProfileActions?>((ref) => null);
@@ -164,6 +165,21 @@ class _ProfileGateState extends State<ProfileGate> {
     }
   }
 
+  Future<void> _rename(String name) async {
+    final active = _active!;
+    final profile = active.renamed(name);
+    final updated = [
+      for (final item in _profiles) item.id == active.id ? profile : item,
+    ];
+    await _store!.save(updated);
+    if (mounted) {
+      setState(() {
+        _active = profile;
+        _profiles = updated;
+      });
+    }
+  }
+
   Future<void> _activate(LocalProfile profile) async {
     final directory = profile.directory(_store!.root);
     final appearanceFile = File(p.join(directory.path, 'appearance.json'));
@@ -191,6 +207,7 @@ class _ProfileGateState extends State<ProfileGate> {
             profile: active,
             switchProfile: () => setState(() => _active = null),
             changePin: _changePin,
+            rename: _rename,
           )),
         ],
         child: const AnimediaBrahApp(),
