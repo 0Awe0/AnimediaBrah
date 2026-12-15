@@ -361,6 +361,41 @@ void main() {
     expect(waits.single.inMilliseconds, inInclusiveRange(2000, 3000));
   });
 
+  test(
+    'a rate limit without Retry-After pauses the host for a while',
+    () async {
+      await repository.saveEntry(
+        const LibraryEntry(
+          title: 'First',
+          type: ContentType.manga,
+          sourceUrl: 'https://example.com/one',
+        ),
+      );
+      final extractor = _CountingExtractor(
+        failure: (_) => const ExtractorException(
+          'The site asked us to slow down.',
+          statusCode: 429,
+        ),
+      );
+      final service = UpdateCheckService(
+        registry: ExtractorRegistry(fallback: extractor),
+        repository: repository,
+        now: () => now,
+      );
+
+      await service.checkAll();
+      expect(extractor.calls, 1);
+
+      now = now.add(const Duration(minutes: 2));
+      await service.checkAll();
+      expect(extractor.calls, 1);
+
+      now = now.add(const Duration(minutes: 4));
+      await service.checkAll();
+      expect(extractor.calls, 2);
+    },
+  );
+
   test('a rate-limited host is paused and skipped until later', () async {
     await repository.saveEntry(
       const LibraryEntry(

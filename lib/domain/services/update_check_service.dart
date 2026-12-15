@@ -36,6 +36,8 @@ class UpdateCheckService {
   final Duration hostDelay;
   final double hostJitter;
 
+  static const defaultRateLimitBackoff = Duration(minutes: 5);
+
   final Map<String, DateTime> _lastRequestByHost = {};
   final Map<String, DateTime> _blockedUntilByHost = {};
 
@@ -117,7 +119,7 @@ class UpdateCheckService {
         }
       } on ExtractorException catch (error) {
         if (error.isRateLimited) {
-          final backoff = error.retryAfter ?? hostDelay;
+          final backoff = error.retryAfter ?? defaultRateLimitBackoff;
           _blockedUntilByHost[host] = _now().add(backoff);
         }
         failures.add(UpdateCheckFailure(entry: entry, message: error.message));
