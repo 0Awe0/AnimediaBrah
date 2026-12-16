@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
   flutter_tts
-  media_kit_libs_windows_video
   permission_handler_windows
   url_launcher_windows
   media_kit_video

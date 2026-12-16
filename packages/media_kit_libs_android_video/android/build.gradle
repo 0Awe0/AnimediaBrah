@@ -1,0 +1,69 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'com.android.library'
+}
+
+def nativeTag = 'android-20261124-mpv0.42.0-ff9.1-g91bb513'
+def nativeJars = [
+    'arm64-v8a': 'd0f303b2ae407776eb613d9f71f48bc2eb0571a32c93f2568b9c1cb95061e02a',
+    'armeabi-v7a': 'e8a60087343ef4f1a254de730455fcaabb879b9e14b352e3dce0fd6ed737dbbf',
+    'x86_64': 'a13ff57cb2d58a5bc6412d2fdc35cc2de1afd244ec72da2e836ae60eb9e99a73',
+]
+def nativeDirectory = layout.buildDirectory.dir("playback/${nativeTag}")
+
+android {
+    namespace 'com.alexmercerind.media_kit_libs_android_video'
+    compileSdk 37
+
+    defaultConfig {
+        minSdk 21
+    }
+}
+
+def verifyPlaybackLibraries = tasks.register('verifyPlaybackLibraries') {
+    inputs.property('checksums', nativeJars)
+    outputs.dir(nativeDirectory)
+    // Check the archive contents even when Gradle has a cached output.
+    outputs.upToDateWhen { false }
+    doLast {
+        def directory = nativeDirectory.get().asFile
+        directory.mkdirs()
+        def matches = { File archive, String digest ->
+            archive.isFile() &&
+                MessageDigest.getInstance('SHA-256')
+                    .digest(archive.bytes).encodeHex().toString() == digest
+        }
+        nativeJars.each { abi, digest ->
+            def name = "default-${abi}.jar"
+            def archive = new File(directory, name)
+            if (!matches(archive, digest)) {
+                def temporary = new File(directory, "${name}.part")
+                try {
+                    def connection = new URI(
+                        "https://github.com/labyrinth-apps/libmpv-builds/releases/download/${nativeTag}/${name}"
+                    ).toURL().openConnection()
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 60000
+                    connection.inputStream.withCloseable { source ->
+                        temporary.withOutputStream { output -> source.transferTo(output) }
+                    }
+                    if (!matches(temporary, digest)) {
+                        throw new GradleException("Playback archive integrity check failed: ${name}")
+                    }
+                    java.nio.file.Files.move(
+                        temporary.toPath(), archive.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    temporary.delete()
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation files(nativeJars.keySet().collect { abi ->
+        nativeDirectory.map { it.file("default-${abi}.jar") }
+    }).builtBy(verifyPlaybackLibraries)
+}

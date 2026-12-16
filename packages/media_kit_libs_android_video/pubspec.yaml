@@ -1,0 +1,19 @@
+name: media_kit_libs_android_video
+description: Pinned LGPL Android playback libraries for AnimediaBrah.
+version: 1.3.8
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.alexmercerind.media_kit_libs_android_video
+        pluginClass: MediaKitLibsAndroidVideoPlugin

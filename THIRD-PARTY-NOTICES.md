@@ -18,18 +18,22 @@ in the app under **Settings → Open-source licenses**.
 
 ## Media playback
 
-- **libmpv / mpv** — Copyright the mpv contributors, licensed under the GNU
-  Lesser General Public License, version 2.1 or later (LGPL-2.1-or-later).
-  The prebuilt libraries distributed by `media_kit` are built with GPL
-  features disabled (`-Dgpl=false`). Source code:
-  <https://github.com/mpv-player/mpv>. Build recipes and binaries:
-  <https://github.com/media-kit/libmpv-android-video-build> and
-  <https://github.com/media-kit/libmpv-win32-video-build>. License text:
-  `assets/licenses/LGPL-2.1.txt`.
-- **FFmpeg** — Copyright the FFmpeg developers, licensed under the GNU Lesser
+- **libmpv / mpv 0.42.0** — Copyright the mpv contributors, licensed under
+  the GNU Lesser General Public License, version 2.1 or later
+  (LGPL-2.1-or-later). The prebuilt libraries are built with GPL features
+  disabled (`-Dgpl=false`). Source code: <https://github.com/mpv-player/mpv>.
+  The build recipes include exact source pins and patches:
+  - Android: [release binaries](https://github.com/labyrinth-apps/libmpv-builds/releases/tag/android-20261124-mpv0.42.0-ff9.1-g91bb513)
+    and [build recipes and source pins](https://github.com/labyrinth-apps/libmpv-builds/tree/91bb513f1b6f53bc0859557925318a4131da4de8/android).
+  - Windows: [release binaries](https://github.com/labyrinth-apps/libmpv-builds/releases/tag/windows-20261124-mpv0.42.0-ff9.1-g3fd3031)
+    and [build recipes and source pins](https://github.com/labyrinth-apps/libmpv-builds/tree/3fd303172fd55a874232dd9bf4ff992f21afad51/windows).
+  - License text: `assets/licenses/LGPL-2.1.txt`.
+- **FFmpeg 9.1** — Copyright the FFmpeg developers, licensed under the GNU Lesser
   General Public License, version 3 (built with `--disable-gpl
   --enable-version3`). Source code: <https://ffmpeg.org>. License text:
   `assets/licenses/LGPL-3.0.txt`.
+- **MediaKit Android plugin and JNI helper** — Adapted from `media_kit`
+  (MIT). See `packages/media_kit_libs_android_video/LICENSE`.
 - These libraries are loaded as separate shared libraries. You may replace
   the `libmpv` shared library in a release build with a compatible build of
   your own.

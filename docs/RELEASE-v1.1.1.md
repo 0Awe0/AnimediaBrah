@@ -13,9 +13,13 @@ library, and save supported chapters and episodes for offline use.
   reading progress, and chapter IDs. Update checks slow down when a site
   asks them to.
 - **Downloads:** Pause the queue or resume paused downloads together. Storage
-  totals include downloads hidden by the content filter.
+  totals include downloads hidden by the content filter. Offline readers only
+  accept local media filenames from download manifests.
 - **Local profiles:** Rename profiles without losing their library or PIN.
   The PIN locks access within the app; it does not encrypt local data or backups.
+- **Security:** Updated the bundled playback engine to mpv 0.42.0 and
+  FFmpeg 9.1. Imports and playlist downloads cancel rejected HTTP responses
+  instead of leaving them running.
 
 ## Install
 
