@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -76,6 +77,33 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('cancels the transport when headers exceed the cap', () async {
+      final cancelled = Completer<void>();
+      final transport = StreamController<Uint8List>(
+        onCancel: cancelled.complete,
+      );
+      final adapter = _FakeAdapter(
+        (_) async => ResponseBody(
+          transport.stream,
+          200,
+          headers: {
+            Headers.contentLengthHeader: ['20'],
+          },
+        ),
+      );
+      final client = DioExtractorHttpClient(
+        dio: _dioWith(adapter),
+        maxResponseBytes: 10,
+      );
+
+      await expectLater(
+        client.get(Uri.parse('https://example.com/big')),
+        throwsA(isA<ExtractorException>()),
+      );
+      await cancelled.future.timeout(const Duration(seconds: 2));
+      await transport.close();
     });
 
     test('reports rate limits with Retry-After', () async {

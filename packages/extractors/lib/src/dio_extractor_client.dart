@@ -65,11 +65,15 @@ class DioExtractorHttpClient implements ExtractorHttpClient {
       );
     }
 
+    final cancellation = CancelToken();
+    var readComplete = false;
     try {
       final response = await _dio.getUri<ResponseBody>(
         uri,
+        cancelToken: cancellation,
         options: Options(
           responseType: ResponseType.stream,
+          receiveDataWhenStatusError: false,
           headers: {
             'User-Agent': _userAgent,
             'Accept': 'text/html,application/xhtml+xml',
@@ -100,6 +104,7 @@ class DioExtractorHttpClient implements ExtractorHttpClient {
           builder.add(chunk);
         }
       }
+      readComplete = true;
 
       return ExtractorResponse(
         uri: finalUri,
@@ -130,6 +135,10 @@ class DioExtractorHttpClient implements ExtractorHttpClient {
         cause: error,
         statusCode: status,
       );
+    } finally {
+      // Dio starts listening to the transport before returning the response.
+      // Cancel it if we reject headers or stop partway through the body.
+      if (!readComplete) cancellation.cancel();
     }
   }
 

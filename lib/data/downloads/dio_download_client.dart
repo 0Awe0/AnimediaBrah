@@ -17,6 +17,7 @@ class DioDownloadClient implements DownloadClient {
            Dio(
              BaseOptions(
                connectTimeout: const Duration(seconds: 20),
+               receiveTimeout: const Duration(seconds: 30),
                headers: {'User-Agent': userAgent},
              ),
            ),
@@ -95,12 +96,14 @@ class DioDownloadClient implements DownloadClient {
       );
     }
     final dioCancel = CancelToken();
+    var readComplete = false;
     try {
       final response = await _dio.getUri<ResponseBody>(
         url,
         cancelToken: dioCancel,
         options: Options(
           responseType: ResponseType.stream,
+          receiveDataWhenStatusError: false,
           headers: {'User-Agent': _userAgent},
         ),
       );
@@ -132,12 +135,15 @@ class DioDownloadClient implements DownloadClient {
         }
       }
       cancelToken?.throwIfCancelled();
+      readComplete = true;
       return utf8.decode(builder.takeBytes(), allowMalformed: true);
     } on DioException catch (error) {
       if (cancelToken?.isCancelled ?? false || CancelToken.isCancel(error)) {
         throw const DownloadCancelledException();
       }
       throw DownloadClientException(_messageFor(error));
+    } finally {
+      if (!readComplete) dioCancel.cancel();
     }
   }
 
