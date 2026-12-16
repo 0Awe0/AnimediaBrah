@@ -1,17 +1,34 @@
+<p align="center">
+  <img src="assets/branding/icon_1024.png" width="128" height="128" alt="AnimediaBrah app logo">
+</p>
+
 # AnimediaBrah
 
-A cozy, universal reader and player for Android and Windows, built with Flutter.
+A free, open-source manga and novel reader and anime player for **Android**
+and **Windows**. Bring your own links, organize your library, and pick up where
+you left off. AnimediaBrah works with compatible web pages and ships without a
+built-in catalog.
 
-Paste a link to a web page and AnimediaBrah opens it as a manga chapter, a novel
-chapter, or an anime episode — then keeps it available offline. No catalog ships
-with the app: you bring the links, and the app reads the page you give it.
+## Download
+
+Public builds are planned for this repository’s **Releases** page:
+
+- **Android:** Download the APK and open it to install. Android may ask you
+  to allow installs from the app you used to open the file.
+- **Windows:** Download and extract the entire ZIP, then run
+  `animediabrah.exe` from the extracted folder.
+
+Install Brave separately if you want to open source pages from the app.
+The source code is available under the [MIT License](LICENSE), and
+[build instructions](#build-from-source) are below.
 
 ## What you can do
 
 - Read manga and novels, or play anime from compatible user-supplied links.
-- Save chapters and episodes for offline use. Find saved titles, chapters, and
-  source links with global search, or send a query to a selected source site
-  that exposes a compatible search form.
+- Save supported chapters and episodes for offline use. Pause the download queue
+  or resume paused downloads from the Downloads screen.
+- Search saved titles, chapters, and source links, or send a query to a source
+  you select if it offers a compatible search form.
 - Organize watchlists and reading lists, revisit history, and track activity
   streaks. Link out to AniList, MyAnimeList, or MangaUpdates to update your
   list on the tracker site.
@@ -19,37 +36,25 @@ with the app: you bring the links, and the app reads the page you give it.
   JSON files. A backup includes progress and bookmarks; downloaded media stays
   on the device.
 
-## Releases
+## How to import a link
 
-| Phase | Scope | Tag |
-| --- | --- | --- |
-| 1 | Foundation: theme system, navigation shell, home screen | `v0.1.0` |
-| 2 | Link import: database, extractors, in-app browser | `v0.2.0` |
-| 3 | Readers and player | `v0.3.0` |
-| 4 | Downloads and library | `v0.4.0` |
-| 5 | Extras and polish | `v1.0.0` |
-| 6 | Page-role detection, rendered imports, type corrections | `v1.1.0` |
+1. Paste a series, chapter, or episode link into AnimediaBrah, or use
+   **Share → AnimediaBrah** on Android.
+2. In **Link options**, tap **Add this link to library**. The app fetches the
+   page as HTML without running scripts.
+3. Review the preview, correct the content type or page mode if needed, then
+   save it. To keep a local copy of supported media, download it separately.
 
-## Importing a link
+**Open in Brave** is a separate choice. AnimediaBrah opens the page in Brave
+only when you tap that button and leaves your default browser setting alone.
 
-AnimediaBrah opens web pages in the installed Brave browser on Windows and
-Android. Install Brave separately; the app leaves your system browser setting
-as it is. To import, copy the series or chapter link from Brave and paste it into
-AnimediaBrah (or use **Share → AnimediaBrah** on Android). Select **Add this link
-to library** to fetch the page as HTML without running its scripts. You can
-correct the content type and page mode in the preview.
+Some sites load their chapter lists with JavaScript, so a list visible in
+Brave may be unavailable to the importer. A series needs readable chapter or
+episode links to import as a list. Re-importing or checking for updates
+preserves saved chapters and progress.
 
-A series page with no chapter links shows a warning and cannot be saved as a
-chapter list. You can change a
-saved title's type later from its details screen, and failed reader loads offer
-**Open in browser** so the original page is still reachable.
-
-Only add pages you have the right to access. The app saves the link and chapter
-list, not the content itself.
-
-Series imports and update checks keep previously saved chapters. Chapter lists
-that are only available after JavaScript runs in Brave may be missing from the
-HTML the importer reads.
+See [Privacy](PRIVACY.md) for how local profiles, backups, and network requests
+work. The app does not bypass DRM, paywalls, or sign-ins.
 
 ## Design
 
@@ -61,7 +66,7 @@ All color, radius, spacing, and type tokens live in
 `lib/core/theme/app_theme.dart`, so the look can be changed in one place.
 Dark, light, and AMOLED variants share the same accent palette.
 
-## Getting started
+## Build from source
 
 Requirements:
 
@@ -104,7 +109,7 @@ flutter analyze
 flutter test
 ```
 
-## Android builds (APK and AAB)
+## Android builds (APK)
 
 Install Android SDK Platform 37 and the Android SDK command-line tools in
 Android Studio, then run `flutter doctor --android-licenses` and address the
@@ -122,18 +127,15 @@ flutter doctor -v
 flutter build apk --debug --no-pub
 flutter install --debug
 
-# Release APK and Play Store bundle
+# Release APK
 flutter build apk --release --no-pub
-flutter build appbundle --release --no-pub
 ```
 
 `flutter install --debug` installs the APK already on disk. Rebuild it after
 changing the source, or use `flutter run -d <device-id>` to build and launch the
 current code in one step.
 
-The release APK is `build/app/outputs/flutter-apk/app-release.apk`; the bundle
-is `build/app/outputs/bundle/release/app-release.aab`. Use an APK for GitHub
-Releases side-loading and an AAB only if you also publish to a store.
+The release APK is `build/app/outputs/flutter-apk/app-release.apk`.
 
 Release builds are signed with your own keystore when `android/key.properties`
 exists, and fall back to debug signing for local test builds otherwise. Create
