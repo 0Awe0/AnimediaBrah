@@ -116,6 +116,19 @@ void main() {
     expect(await store.forChapter(chapter.id), isNull);
   });
 
+  test('requires a plain relative filename for an offline chapter', () async {
+    await writeFile('chapter.txt', 'The lanterns woke one by one.');
+    await writeManifest(
+      OfflineChapterManifest(
+        type: ContentType.novel,
+        title: 'Chapter 1',
+        textFile: p.join(root.path, 'chapter.txt'),
+      ),
+    );
+
+    expect(await store.forChapter(chapter.id), isNull);
+  });
+
   test('loads novel text and anime sources', () async {
     await writeFile('chapter.txt', 'The lanterns woke one by one.');
     await writeManifest(

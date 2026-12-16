@@ -14,7 +14,21 @@ import '../../domain/services/offline_content_store.dart';
 class FileOfflineContentStore implements OfflineContentStore {
   const FileOfflineContentStore(this._repository);
 
+  // The queue writes flat, portable filenames. Keep separators, device paths,
+  // and Windows alternate data streams out of manifest-derived file paths.
+  static final _fileName = RegExp(r'^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$');
   final DownloadRepository _repository;
+
+  Future<bool> _hasLocalFile(String directory, String name) async {
+    if (_fileName.stringMatch(name) != name) {
+      return false;
+    }
+    return await FileSystemEntity.type(
+          p.join(directory, name),
+          followLinks: false,
+        ) ==
+        FileSystemEntityType.file;
+  }
 
   @override
   Future<OfflineChapterContent?> forChapter(int? chapterId) async {
@@ -31,10 +45,10 @@ class FileOfflineContentStore implements OfflineContentStore {
         return null;
       }
 
-      final manifestFile = File(p.join(directory, 'manifest.json'));
-      if (!await manifestFile.exists()) {
+      if (!await _hasLocalFile(directory, 'manifest.json')) {
         return null;
       }
+      final manifestFile = File(p.join(directory, 'manifest.json'));
       final decoded = jsonDecode(await manifestFile.readAsString());
       if (decoded is! Map<String, dynamic>) {
         return null;
@@ -63,7 +77,7 @@ class FileOfflineContentStore implements OfflineContentStore {
       return null;
     }
     for (final name in manifest.pages) {
-      if (!await File(p.join(directory, name)).exists()) {
+      if (!await _hasLocalFile(directory, name)) {
         return null;
       }
     }
@@ -75,13 +89,10 @@ class FileOfflineContentStore implements OfflineContentStore {
     OfflineChapterManifest manifest,
   ) async {
     final textFile = manifest.textFile;
-    if (textFile == null) {
+    if (textFile == null || !await _hasLocalFile(directory, textFile)) {
       return null;
     }
     final file = File(p.join(directory, textFile));
-    if (!await file.exists()) {
-      return null;
-    }
     final text = await file.readAsString();
     if (text.trim().isEmpty) {
       return null;
@@ -98,13 +109,13 @@ class FileOfflineContentStore implements OfflineContentStore {
     OfflineChapterManifest manifest,
   ) async {
     final name = manifest.videoFile ?? manifest.playlistFile;
-    if (name == null || !await File(p.join(directory, name)).exists()) {
+    if (name == null || !await _hasLocalFile(directory, name)) {
       return null;
     }
 
     final subtitles = <String>[];
     for (final subtitle in manifest.subtitleFiles) {
-      if (await File(p.join(directory, subtitle)).exists()) {
+      if (await _hasLocalFile(directory, subtitle)) {
         subtitles.add(subtitle);
       }
     }
@@ -114,8 +125,8 @@ class FileOfflineContentStore implements OfflineContentStore {
       manifest: OfflineChapterManifest(
         type: manifest.type,
         title: manifest.title,
-        videoFile: manifest.videoFile,
-        playlistFile: manifest.playlistFile,
+        videoFile: manifest.videoFile == null ? null : name,
+        playlistFile: manifest.videoFile == null ? name : null,
         subtitleFiles: subtitles,
         savedAt: manifest.savedAt,
       ),
