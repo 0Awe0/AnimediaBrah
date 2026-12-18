@@ -82,9 +82,11 @@ class ChapterContentService implements OfflineContentLoader {
     final page = await _extract(uri);
     final video = page.video;
     if (video == null) {
-      throw const ChapterContentException(
-        "This page doesn't expose a playable video. Try opening the episode "
-        'page in the browser, then add it again.',
+      throw ChapterContentException(
+        page.hasEmbeddedPlayer
+            ? 'This episode uses an embedded player that needs a browser.'
+            : 'No playable video was found on the episode page. '
+                  'The site may not have a stream available for it.',
       );
     }
     final videoUrl = _webUri(video.url.toString());

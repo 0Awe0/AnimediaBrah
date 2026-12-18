@@ -133,6 +133,28 @@ void main() {
     expect(content.mimeType, 'application/x-mpegURL');
   });
 
+  test('an episode without a stream explains why it cannot play', () async {
+    final service = serviceFor(
+      ExtractedPage(
+        url: base,
+        title: 'Episode 1',
+        extractorId: 'fake-site',
+        chapters: [ExtractedChapter(title: 'Episode 1', url: base)],
+      ),
+    );
+
+    await expectLater(
+      service.loadVideo(chapterWith(base.toString())),
+      throwsA(
+        isA<ChapterContentException>().having(
+          (error) => error.message,
+          'message',
+          contains('No playable video was found'),
+        ),
+      ),
+    );
+  });
+
   test('extractor failures become friendly reader errors', () async {
     final service = serviceFor(
       ExtractedPage(url: base, title: 'unused', extractorId: 'fake-site'),

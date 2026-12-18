@@ -18,6 +18,7 @@ import '../../../data/playback/media_kit_playback_controller.dart';
 import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/chapter_content.dart';
 import '../../../domain/repositories/library_repository.dart';
+import '../../browser/presentation/browser_providers.dart';
 import '../../downloads/presentation/download_actions.dart';
 import '../../downloads/presentation/download_providers.dart';
 import '../../reader/presentation/reader_providers.dart';
@@ -59,6 +60,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   Object? _error;
   bool _loading = true;
   bool _showChrome = true;
+  bool _openingInBrave = false;
 
   Timer? _hideTimer;
   Timer? _overlayTimer;
@@ -817,10 +819,10 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     }
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
 
   Future<void> _downloadEpisode() async {
@@ -854,6 +856,26 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     context.replace('/read/$id');
   }
 
+  Future<void> _openInBrave(Uri sourceUrl) async {
+    if (_openingInBrave) return;
+    _openingInBrave = true;
+    try {
+      final opened = await ref.read(openBraveProvider)(sourceUrl);
+      if (mounted && !opened) {
+        _showMessage(
+          'Could not open Brave.',
+          action: SnackBarAction(
+            label: 'Copy link',
+            onPressed: () =>
+                Clipboard.setData(ClipboardData(text: sourceUrl.toString())),
+          ),
+        );
+      }
+    } finally {
+      _openingInBrave = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final content = _content;
@@ -869,7 +891,8 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
             : "Couldn't open this episode. Check your connection.",
         onRetry: _load,
         onBack: () => context.pop(),
-        sourceUrl: Uri.tryParse(widget.session.chapter.url ?? ''),
+        sourceUrl: Uri.tryParse(widget.session.chapter.url?.trim() ?? ''),
+        onOpenInBrave: _openInBrave,
       );
     }
 
