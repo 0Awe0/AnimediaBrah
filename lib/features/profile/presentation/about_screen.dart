@@ -4,11 +4,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_info.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
+import 'licenses_screen.dart';
+import 'privacy_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key, this.onAccept});
 
   final VoidCallback? onAccept;
+
+  /// Uses the app router when available, and falls back to a plain route on
+  /// the first-run screen, which is shown before the router exists.
+  void _open(BuildContext context, String location, Widget page) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(location);
+      return;
+    }
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +58,19 @@ class AboutScreen extends StatelessWidget {
                 runSpacing: AppSpacing.xs,
                 children: [
                   TextButton(
-                    onPressed: () => context.push('/privacy'),
+                    onPressed: () => _open(
+                      context,
+                      '/privacy',
+                      const PrivacyScreen(),
+                    ),
                     child: const Text('Privacy'),
                   ),
                   TextButton(
-                    onPressed: () => context.push('/licenses'),
+                    onPressed: () => _open(
+                      context,
+                      '/licenses',
+                      const LicensesScreen(),
+                    ),
                     child: const Text('Open-source licenses'),
                   ),
                 ],
