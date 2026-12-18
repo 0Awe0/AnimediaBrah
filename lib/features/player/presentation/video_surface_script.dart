@@ -1,0 +1,60 @@
+/// Runs independently in each frame. Keep the original video and subtitle
+/// renderer attached: moving a MediaSource video can restart playback.
+const videoSurfaceScript = r'''
+(() => {
+  let active;
+  // Only signal readiness to the immediate parent. No URL, cookies or media
+  // data cross the frame boundary.
+  const ready = 'animediabrah:video-ready';
+  window.addEventListener('message', event => {
+    if (event.data !== ready) return;
+    const frame = [...document.querySelectorAll('iframe')]
+      .find(el => el.contentWindow === event.source);
+    if (frame) frame.setAttribute('data-ab-ready', '');
+  });
+  function isolate(video) {
+    if (active === video || !video.videoWidth || video.clientWidth < 160 ||
+        video.clientHeight < 90 || video.closest('aside,footer')) return;
+    if (active?.isConnected && active.clientWidth >= video.clientWidth) return;
+    active?.removeAttribute('data-ab-video');
+    active = video;
+    const container = video.parentElement;
+    video.setAttribute('data-ab-video', '');
+    video.controls = true;
+    video.playsInline = true;
+    video.setAttribute('controlslist', 'nodownload noremoteplayback');
+    container.setAttribute('data-ab-surface', '');
+    const style = document.createElement('style');
+    style.textContent = `
+      html, body { background: black !important; overflow: hidden !important; margin: 0 !important; }
+      body * { visibility: hidden !important; pointer-events: none !important; }
+      [data-ab-surface], video[data-ab-video] {
+        position: fixed !important; inset: 0 !important; margin: 0 !important;
+        width: 100vw !important; height: 100vh !important; max-width: none !important;
+        max-height: none !important; padding: 0 !important; transform: none !important;
+        border: 0 !important; border-radius: 0 !important; background: black !important;
+      }
+      video[data-ab-video] {
+        visibility: visible !important; object-fit: contain !important;
+        pointer-events: auto !important; cursor: auto !important;
+      }
+      [data-ab-surface] :is([class*="libass" i], [class$="-subtitle"], [class$="-captions"]),
+      [data-ab-surface] :is([class*="libass" i], [class$="-subtitle"], [class$="-captions"]) * {
+        visibility: visible !important; pointer-events: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+    if (window !== window.parent) window.parent.postMessage(ready, '*');
+    // Keep web player click handlers from also toggling the video or opening links.
+    for (const event of ['click','dblclick','pointerdown','pointerup','touchstart','touchend']) {
+      video.addEventListener(event, e => e.stopPropagation(), true);
+    }
+  }
+  for (const event of ['loadedmetadata','playing','resize']) {
+    document.addEventListener(event, e => {
+      if (e.target instanceof HTMLVideoElement) isolate(e.target);
+    }, true);
+  }
+  document.querySelectorAll('video').forEach(isolate);
+})()
+''';

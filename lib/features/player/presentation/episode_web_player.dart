@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -8,6 +9,8 @@ import 'package:path/path.dart' as p;
 
 import '../../../app/providers.dart';
 import '../../../core/storage/app_paths.dart';
+import '../../../core/theme/app_icons.dart';
+import 'video_surface_script.dart';
 
 final _episodeWebViewEnvironmentProvider = FutureProvider<WebViewEnvironment>((
   ref,
@@ -28,8 +31,7 @@ final _episodeWebViewEnvironmentProvider = FutureProvider<WebViewEnvironment>((
   return environment;
 });
 
-/// Keep the original player in its document so playback stays in the site's
-/// own session, even for cross-origin frames. Never read the stream or cookies.
+/// Resolve the episode's player, then display its video with media controls.
 class EpisodeWebPlayer extends ConsumerStatefulWidget {
   const EpisodeWebPlayer({super.key, required this.url, this.title});
 
@@ -45,39 +47,27 @@ class EpisodeWebPlayer extends ConsumerStatefulWidget {
 }
 
 class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
-  // Keep the frame mounted: moving it to another parent reloads the video.
-  static const _focusPlayer = r'''
+  static const _findSurface = r'''
 (() => {
-  const players = [...document.querySelectorAll('iframe, video')].filter(el => {
+  if (document.querySelector('video[data-ab-video]')) return true;
+  const players = [...document.querySelectorAll('iframe[data-ab-ready]')].filter(el => {
     const rect = el.getBoundingClientRect();
     if (rect.width < 160 || rect.height < 90 || el.closest('aside,footer')) return false;
-    if (el.matches('video')) return true;
-    return el.matches('[allowfullscreen], [allow*="fullscreen"], [src*="/embed/"]')
-      || !!el.closest('[id*="player" i], [class*="player" i], [class*="video" i]');
+    return true;
   });
   const area = el => el.clientWidth * el.clientHeight;
-  const el = players.sort((a,b) => area(b) - area(a))[0];
-  if (!el) return false;
-  const player = el.matches('video') ? el.closest('.video-js,.plyr,[id*="player" i]') || el : el;
-  const css = (node, props) => {
-    for (const [name,value] of Object.entries(props)) node.style.setProperty(name,value,'important');
-  };
-  if (player.showPopover) {
-    // The top layer escapes clipping and stacking contexts without moving the frame.
-    player.popover = 'manual';
-    player.showPopover();
-  } else {
-    for (let node = player.parentElement; node; node = node.parentElement) {
-      css(node, {transform:'none',filter:'none',perspective:'none',contain:'none',
-        'will-change':'auto',animation:'none','clip-path':'none',overflow:'visible',
-        'border-radius':'0',opacity:'1','content-visibility':'visible'});
-    }
+  const frame = players.sort((a,b) => area(b) - area(a))[0];
+  if (!frame) return false;
+  if (frame.showPopover) {
+    frame.popover = 'manual';
+    frame.showPopover();
   }
-  css(document.documentElement,{overflow:'hidden',background:'black'});
-  css(document.body,{overflow:'hidden',background:'black',margin:'0'});
-  css(player,{position:'fixed',inset:'0',width:'100vw',height:'100vh',
-    'max-width':'none','max-height':'none','z-index':'2147483647',margin:'0',
-    border:'0',padding:'0',background:'black','border-radius':'0',visibility:'visible',transform:'none'});
+  for (const [key,value] of Object.entries({
+    position:'fixed',inset:'0',width:'100vw',height:'100vh','max-width':'none',
+    'max-height':'none','z-index':'2147483647',margin:'0',padding:'0',border:'0',
+    'border-radius':'0',background:'black',transform:'none'
+  })) frame.style.setProperty(key,value,'important');
+  document.documentElement.style.overflow = 'hidden';
   return true;
 })()
 ''';
@@ -87,6 +77,16 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
   int _attempt = 0;
   int _navigation = 0;
   Timer? _timeout;
+
+  void _restart() {
+    _timeout?.cancel();
+    _navigation++;
+    setState(() {
+      _failed = false;
+      _loading = true;
+      _attempt++;
+    });
+  }
 
   @override
   void dispose() {
@@ -105,7 +105,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
     final navigation = ++_navigation;
     while (mounted && !_failed && navigation == _navigation) {
       try {
-        final found = await controller.evaluateJavascript(source: _focusPlayer);
+        final found = await controller.evaluateJavascript(source: _findSurface);
         if (!mounted || navigation != _navigation) return;
         if (found == true) {
           _timeout?.cancel();
@@ -128,7 +128,17 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: Text(widget.title ?? 'Episode player')),
+      appBar: AppBar(
+        title: Text(widget.title ?? 'Episode player'),
+        actions: [
+          if (!_loading && !_failed)
+            IconButton(
+              tooltip: 'Reload video',
+              onPressed: _restart,
+              icon: const Icon(AppIcons.arrowClockwise),
+            ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: !EpisodeWebPlayer.isAvailable
@@ -155,11 +165,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
     if (_failed) {
       return Center(
         child: FilledButton(
-          onPressed: () => setState(() {
-            _failed = false;
-            _loading = true;
-            _attempt++;
-          }),
+          onPressed: _restart,
           child: const Text('Retry video'),
         ),
       );
@@ -172,6 +178,14 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
           key: ValueKey(_attempt),
           webViewEnvironment: environment,
           initialUrlRequest: URLRequest(url: WebUri(widget.url.toString())),
+          initialUserScripts: UnmodifiableListView([
+            UserScript(
+              groupName: 'episode-video-surface',
+              forMainFrameOnly: false,
+              source: videoSurfaceScript,
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            ),
+          ]),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
             javaScriptBridgeEnabled: false,

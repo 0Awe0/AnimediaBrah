@@ -57,6 +57,7 @@ add_subdirectory("runner")
 # them to the application.
 include(cmake/playback_libraries.cmake)
 include(flutter/generated_plugins.cmake)
+include(cmake/video_surface.cmake)
 
 
 # === Installation ===
