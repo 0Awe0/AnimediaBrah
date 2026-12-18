@@ -41,7 +41,7 @@ enum TapZoneAction {
   final String label;
 }
 
-/// Novel page themes.
+/// Reader page themes.
 enum NovelTheme {
   softDark('Soft dark'),
   sepia('Sepia'),
@@ -51,6 +51,30 @@ enum NovelTheme {
   const NovelTheme(this.label);
 
   final String label;
+}
+
+/// Display order for chapter and episode lists.
+///
+/// Lists stay chronological for navigation; this only changes how they are
+/// displayed, keeping the true episode numbers.
+enum ChapterOrder {
+  latestFirst('Latest first'),
+  oldestFirst('Oldest first');
+
+  const ChapterOrder(this.label);
+
+  final String label;
+
+  ChapterOrder get toggled => switch (this) {
+    latestFirst => oldestFirst,
+    oldestFirst => latestFirst,
+  };
+
+  /// Canonical list indices in display order.
+  List<int> displayIndices(int length) => switch (this) {
+    latestFirst => [for (var i = length - 1; i >= 0; i--) i],
+    oldestFirst => [for (var i = 0; i < length; i++) i],
+  };
 }
 
 /// Novel reading flow.
@@ -84,6 +108,7 @@ class ReaderSettings {
     this.novelFontSize = 18,
     this.novelLineHeight = 1.7,
     this.novelMargin = 24,
+    this.chapterOrder = ChapterOrder.latestFirst,
   });
 
   final MangaLayout mangaLayout;
@@ -105,6 +130,9 @@ class ReaderSettings {
   final double novelLineHeight;
   final double novelMargin;
 
+  /// Latest chapters first by default; remembered per profile.
+  final ChapterOrder chapterOrder;
+
   bool get isSerif => novelFontFamily == 'Merriweather';
 
   ReaderSettings copyWith({
@@ -122,6 +150,7 @@ class ReaderSettings {
     double? novelFontSize,
     double? novelLineHeight,
     double? novelMargin,
+    ChapterOrder? chapterOrder,
   }) {
     return ReaderSettings(
       mangaLayout: mangaLayout ?? this.mangaLayout,
@@ -138,6 +167,7 @@ class ReaderSettings {
       novelFontSize: novelFontSize ?? this.novelFontSize,
       novelLineHeight: novelLineHeight ?? this.novelLineHeight,
       novelMargin: novelMargin ?? this.novelMargin,
+      chapterOrder: chapterOrder ?? this.chapterOrder,
     );
   }
 }

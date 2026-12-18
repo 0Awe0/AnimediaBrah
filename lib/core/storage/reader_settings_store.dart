@@ -68,6 +68,7 @@ class ReaderSettingsStore {
       'novelFontSize': settings.novelFontSize,
       'novelLineHeight': settings.novelLineHeight,
       'novelMargin': settings.novelMargin,
+      'chapterOrder': settings.chapterOrder.name,
     };
   }
 
@@ -119,6 +120,11 @@ class ReaderSettingsStore {
         json['novelMargin'],
         defaults.novelMargin,
       ).clamp(12, 48),
+      chapterOrder: _enum(
+        ChapterOrder.values,
+        json['chapterOrder'],
+        defaults.chapterOrder,
+      ),
     );
   }
 

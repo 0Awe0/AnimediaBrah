@@ -22,6 +22,7 @@ import 'novel_palette.dart';
 import 'reader_providers.dart';
 import 'reader_settings.dart';
 import 'widgets/bookmarks_sheet.dart';
+import 'widgets/chapter_sort_button.dart';
 import 'widgets/reader_error.dart';
 import 'widgets/reader_settings_sheet.dart';
 
@@ -300,102 +301,138 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) {
-        return FractionallySizedBox(
-          heightFactor: 0.72,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.outline,
-                      borderRadius: AppRadii.pillRadius,
+      builder: (_) {
+        return Consumer(
+          builder: (sheetContext, ref, _) {
+            final order = ref.watch(
+              readerSettingsProvider.select(
+                (settings) => settings.chapterOrder,
+              ),
+            );
+            final indices = order.displayIndices(
+              widget.session.chapters.length,
+            );
+            return FractionallySizedBox(
+              heightFactor: 0.72,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outline,
+                          borderRadius: AppRadii.pillRadius,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  widget.session.entry.title,
-                  style: context.textTheme.titleLarge,
-                ),
-                Text(
-                  '${widget.session.chapters.length} '
-                  '${widget.session.chapters.length == 1 ? 'chapter' : 'chapters'}',
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: widget.session.chapters.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: AppSpacing.xs),
-                    itemBuilder: (context, index) {
-                      final chapter = widget.session.chapters[index];
-                      final current = chapter.id == widget.session.chapter.id;
-                      return Material(
-                        color: current ? colors.surfaceRaised : colors.surface,
-                        borderRadius: AppRadii.cardRadius,
-                        child: InkWell(
-                          borderRadius: AppRadii.cardRadius,
-                          onTap: () {
-                            final id = chapter.id;
-                            Navigator.of(context).pop();
-                            if (id != null && !current) {
-                              context.replace('/read/$id');
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    chapter.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.textTheme.bodyMedium
-                                        ?.copyWith(
-                                          color: current
-                                              ? colors.primary
-                                              : colors.textPrimary,
-                                          fontWeight: current
-                                              ? FontWeight.w700
-                                              : FontWeight.w400,
-                                        ),
-                                  ),
-                                ),
-                                if (current)
-                                  Icon(
-                                    AppIcons.play,
-                                    size: 16,
-                                    color: colors.primary,
-                                  ),
-                              ],
-                            ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      widget.session.entry.title,
+                      style: sheetContext.textTheme.titleLarge,
+                    ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${widget.session.chapters.length} '
+                          '${widget.session.chapters.length == 1 ? 'chapter' : 'chapters'}',
+                          style: sheetContext.textTheme.bodySmall?.copyWith(
+                            color: colors.textSecondary,
                           ),
                         ),
-                      );
-                    },
-                  ),
+                        const ChapterSortButton(),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: indices.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: AppSpacing.xs),
+                        itemBuilder: (context, index) {
+                          final chapter =
+                              widget.session.chapters[indices[index]];
+                          final current =
+                              chapter.id == widget.session.chapter.id;
+                          final read = chapter.readAt != null;
+                          return Material(
+                            key: ValueKey('reader-chapter-${chapter.id}'),
+                            color: current
+                                ? colors.surfaceRaised
+                                : read
+                                ? colors.surfaceMuted
+                                : colors.surface,
+                            borderRadius: AppRadii.cardRadius,
+                            child: InkWell(
+                              borderRadius: AppRadii.cardRadius,
+                              onTap: () {
+                                final id = chapter.id;
+                                Navigator.of(context).pop();
+                                if (id != null && !current) {
+                                  context.replace('/read/$id');
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        chapter.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: sheetContext.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: current
+                                                  ? colors.primary
+                                                  : read
+                                                  ? colors.textMuted
+                                                  : colors.textPrimary,
+                                              fontWeight: current
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w400,
+                                            ),
+                                      ),
+                                    ),
+                                    if (current)
+                                      Icon(
+                                        AppIcons.play,
+                                        size: 16,
+                                        color: colors.primary,
+                                      )
+                                    else if (read)
+                                      Icon(
+                                        AppIcons.checkCircle,
+                                        size: 16,
+                                        color: colors.success,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );

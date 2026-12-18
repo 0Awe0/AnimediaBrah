@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:animediabrah/app/providers.dart';
 import 'package:animediabrah/core/database/app_database.dart';
+import 'package:animediabrah/core/storage/reader_settings_store.dart';
 import 'package:animediabrah/core/theme/app_icons.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/core/theme/theme_controller.dart';
@@ -21,6 +22,19 @@ import 'package:animediabrah/features/library/presentation/library_providers.dar
 import 'package:animediabrah/features/library/presentation/library_screen.dart';
 import 'package:animediabrah/features/library/presentation/update_providers.dart';
 import 'package:animediabrah/features/library/presentation/widgets/library_card.dart';
+import 'package:animediabrah/features/reader/presentation/reader_settings.dart';
+
+class _MemorySettingsStore extends ReaderSettingsStore {
+  ReaderSettings saved = const ReaderSettings();
+
+  @override
+  Future<ReaderSettings> load() async => saved;
+
+  @override
+  Future<void> save(ReaderSettings settings) async {
+    saved = settings;
+  }
+}
 
 class _ChapterQueue implements DownloadManager {
   final chapters = <Chapter>[];
@@ -252,6 +266,74 @@ void main() {
     expect(
       await repository.historyForChapter(libraryId, reset.first.id!),
       isNotNull,
+    );
+  });
+
+  testWidgets('title details sort newest first and remember the choice', (
+    tester,
+  ) async {
+    final entry = (await repository.libraryOnce()).firstWhere(
+      (entry) => entry.type == ContentType.manga,
+    );
+    final libraryId = entry.id!;
+    final initial = await repository.chaptersFor(libraryId);
+    await repository.setChaptersCompleted(libraryId, {
+      initial.last.id!,
+    }, completed: true);
+    final chapters = await repository.chaptersFor(libraryId);
+    final store = _MemorySettingsStore();
+
+    Future<void> pumpDetail() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryRepositoryProvider.overrideWithValue(repository),
+            readerSettingsStoreProvider.overrideWithValue(store),
+            libraryOverviewProvider.overrideWithValue(
+              AsyncData([LibraryItem(entry: entry, chapters: chapters)]),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: LibraryDetailScreen(libraryId: libraryId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpDetail();
+
+    final newest = find.byKey(ValueKey('library-chapter-${chapters.last.id}'));
+    final oldest = find.byKey(ValueKey('library-chapter-${chapters.first.id}'));
+    expect(
+      tester.getTopLeft(newest).dy,
+      lessThan(tester.getTopLeft(oldest).dy),
+    );
+
+    final colors = AnimediaColors.dark();
+    expect(tester.widget<ListTile>(newest).tileColor, colors.surfaceMuted);
+    expect(tester.widget<ListTile>(oldest).tileColor, isNull);
+    expect(find.byIcon(AppIcons.checkCircle), findsOneWidget);
+    expect(find.text('Latest first'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sort chapters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oldest first'), findsOneWidget);
+    expect(
+      tester.getTopLeft(oldest).dy,
+      lessThan(tester.getTopLeft(newest).dy),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.saved.chapterOrder, ChapterOrder.oldestFirst);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
+    await pumpDetail();
+    expect(find.text('Oldest first'), findsOneWidget);
+    expect(
+      tester.getTopLeft(oldest).dy,
+      lessThan(tester.getTopLeft(newest).dy),
     );
   });
 

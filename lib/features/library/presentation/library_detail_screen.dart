@@ -12,6 +12,8 @@ import '../../../domain/entities/chapter.dart';
 import '../../../domain/entities/content_type.dart';
 import '../../../domain/entities/download_task.dart';
 import '../../downloads/presentation/download_providers.dart';
+import '../../reader/presentation/reader_settings.dart';
+import '../../reader/presentation/widgets/chapter_sort_button.dart';
 import '../domain/library_item.dart';
 import 'library_providers.dart';
 import 'widgets/library_card.dart';
@@ -398,7 +400,12 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final colors = context.colors;
     final video = item.entry.type.isVideo;
+    final order = ref.watch(
+      readerSettingsProvider.select((settings) => settings.chapterOrder),
+    );
+    final indices = order.displayIndices(item.chapters.length);
     final selected = [
       for (final chapter in item.chapters)
         if (_selectedIds.contains(chapter.id)) chapter,
@@ -420,6 +427,10 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
                     style: context.textTheme.titleLarge,
                   ),
                 ),
+                if (item.chapters.isNotEmpty)
+                  ChapterSortButton(
+                    tooltip: video ? 'Sort episodes' : 'Sort chapters',
+                  ),
                 if (item.chapters.isNotEmpty)
                   TextButton(
                     onPressed: _busy
@@ -457,32 +468,54 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
           )
         else
           SliverList.builder(
-            itemCount: item.chapters.length,
+            itemCount: indices.length,
             itemBuilder: (context, index) {
-              final chapter = item.chapters[index];
+              final chapter = item.chapters[indices[index]];
               final id = chapter.id;
               final selected = _selectedIds.contains(id);
-              final markAction = chapter.readAt == null
-                  ? _ChapterAction.finish
-                  : _ChapterAction.reset;
+              final read = chapter.readAt != null;
+              final markAction = read
+                  ? _ChapterAction.reset
+                  : _ChapterAction.finish;
               return ListTile(
+                key: ValueKey('library-chapter-$id'),
                 selected: selected,
+                tileColor: read ? colors.surfaceMuted : null,
+                selectedTileColor: colors.primary.withValues(alpha: 0.16),
                 leading: Icon(
-                  video ? AppIcons.playCircle : AppIcons.bookOpen,
+                  read
+                      ? AppIcons.checkCircle
+                      : video
+                      ? AppIcons.playCircle
+                      : AppIcons.bookOpen,
                   color: selected
-                      ? context.colors.accentText
-                      : context.colors.textSecondary,
+                      ? colors.accentText
+                      : read
+                      ? colors.success
+                      : colors.textSecondary,
                 ),
-                title: Text(chapter.title),
-                subtitle: chapter.readAt != null || chapter.isDownloaded
+                title: Text(
+                  chapter.title,
+                  style: context.textTheme.bodyLarge?.copyWith(
+                    color: selected
+                        ? colors.accentText
+                        : read
+                        ? colors.textMuted
+                        : colors.textPrimary,
+                    fontWeight: selected ? FontWeight.w700 : null,
+                  ),
+                ),
+                subtitle: read || chapter.isDownloaded
                     ? Text(
                         [
-                          if (chapter.readAt != null)
-                            video ? 'Watched' : 'Read',
+                          if (read) video ? 'Watched' : 'Read',
                           if (chapter.isDownloaded) 'Saved offline',
                         ].join(' · '),
                       )
                     : null,
+                subtitleTextStyle: context.textTheme.bodySmall?.copyWith(
+                  color: read ? colors.textMuted : colors.textSecondary,
+                ),
                 trailing: _selecting
                     ? Checkbox(
                         value: selected,

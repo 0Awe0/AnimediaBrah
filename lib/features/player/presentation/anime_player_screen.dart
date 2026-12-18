@@ -21,6 +21,8 @@ import '../../../domain/repositories/library_repository.dart';
 import '../../downloads/presentation/download_actions.dart';
 import '../../downloads/presentation/download_providers.dart';
 import '../../reader/presentation/reader_providers.dart';
+import '../../reader/presentation/reader_settings.dart';
+import '../../reader/presentation/widgets/chapter_sort_button.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
 
 /// Full-screen anime player with HLS/MP4 playback and gesture controls.
@@ -449,67 +451,89 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) {
-        return FractionallySizedBox(
-          heightFactor: 0.72,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.outline,
-                      borderRadius: AppRadii.pillRadius,
+      builder: (_) {
+        return Consumer(
+          builder: (sheetContext, ref, _) {
+            final order = ref.watch(
+              readerSettingsProvider.select(
+                (settings) => settings.chapterOrder,
+              ),
+            );
+            final indices = order.displayIndices(
+              widget.session.chapters.length,
+            );
+            return FractionallySizedBox(
+              heightFactor: 0.72,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outline,
+                          borderRadius: AppRadii.pillRadius,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  widget.session.entry.title,
-                  style: context.textTheme.titleLarge,
-                ),
-                Text(
-                  '${widget.session.chapters.length} episodes',
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: widget.session.chapters.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: AppSpacing.xs),
-                    itemBuilder: (context, index) {
-                      final chapter = widget.session.chapters[index];
-                      final current = chapter.id == widget.session.chapter.id;
-                      return _EpisodeRow(
-                        chapter: chapter,
-                        number: index + 1,
-                        current: current,
-                        onTap: () {
-                          final id = chapter.id;
-                          Navigator.of(context).pop();
-                          if (id != null && !current) {
-                            context.replace('/read/$id');
-                          }
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      widget.session.entry.title,
+                      style: sheetContext.textTheme.titleLarge,
+                    ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${widget.session.chapters.length} episodes',
+                          style: sheetContext.textTheme.bodySmall?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const ChapterSortButton(tooltip: 'Sort episodes'),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: indices.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: AppSpacing.xs),
+                        itemBuilder: (context, index) {
+                          final chapterIndex = indices[index];
+                          final chapter = widget.session.chapters[chapterIndex];
+                          final current =
+                              chapterIndex == widget.session.chapterIndex;
+                          return _EpisodeRow(
+                            chapter: chapter,
+                            number: chapterIndex + 1,
+                            current: current,
+                            onTap: () {
+                              final id = chapter.id;
+                              Navigator.of(context).pop();
+                              if (id != null && !current) {
+                                context.replace('/read/$id');
+                              }
+                            },
+                          );
                         },
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -833,6 +857,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final content = _content;
+    final chapterOrder = ref.watch(
+      readerSettingsProvider.select((settings) => settings.chapterOrder),
+    );
 
     if (_error != null) {
       return ReaderErrorScreen(
@@ -865,7 +892,7 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
           return Column(
             children: [
               _buildVideoArea(content),
-              Expanded(child: _buildUpNext()),
+              Expanded(child: _buildUpNext(chapterOrder)),
             ],
           );
         },
@@ -1328,8 +1355,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     );
   }
 
-  Widget _buildUpNext() {
+  Widget _buildUpNext(ChapterOrder order) {
     final colors = context.colors;
+    final indices = order.displayIndices(widget.session.chapters.length);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -1339,10 +1367,13 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
         AppSpacing.xxl,
       ),
       children: [
-        Row(
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text('Up next', style: context.textTheme.titleMedium),
-            const Spacer(),
+            const ChapterSortButton(tooltip: 'Sort episodes'),
             Text(
               '${widget.session.chapters.length} episodes',
               style: context.textTheme.bodySmall?.copyWith(
@@ -1352,16 +1383,16 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        for (var index = 0; index < widget.session.chapters.length; index++)
+        for (final chapterIndex in indices)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: _EpisodeRow(
-              chapter: widget.session.chapters[index],
-              number: index + 1,
-              current: index == widget.session.chapterIndex,
+              chapter: widget.session.chapters[chapterIndex],
+              number: chapterIndex + 1,
+              current: chapterIndex == widget.session.chapterIndex,
               onTap: () {
-                final id = widget.session.chapters[index].id;
-                if (id != null && index != widget.session.chapterIndex) {
+                final id = widget.session.chapters[chapterIndex].id;
+                if (id != null && chapterIndex != widget.session.chapterIndex) {
                   context.replace('/read/$id');
                 }
               },
@@ -1476,9 +1507,15 @@ class _EpisodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final read = chapter.readAt != null;
 
     return Material(
-      color: current ? colors.surfaceRaised : colors.surface,
+      key: ValueKey('episode-row-${chapter.id}'),
+      color: current
+          ? colors.surfaceRaised
+          : read
+          ? colors.surfaceMuted
+          : colors.surface,
       borderRadius: AppRadii.cardRadius,
       child: InkWell(
         borderRadius: AppRadii.cardRadius,
@@ -1502,8 +1539,16 @@ class _EpisodeRow extends StatelessWidget {
                   ),
                 ),
                 child: Icon(
-                  current ? AppIcons.playCircle : AppIcons.play,
-                  color: current ? colors.primary : colors.textSecondary,
+                  current
+                      ? AppIcons.playCircle
+                      : read
+                      ? AppIcons.checkCircle
+                      : AppIcons.play,
+                  color: current
+                      ? colors.primary
+                      : read
+                      ? colors.success
+                      : colors.textSecondary,
                   size: 20,
                 ),
               ),
@@ -1517,7 +1562,11 @@ class _EpisodeRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.textTheme.bodyMedium?.copyWith(
-                        color: current ? colors.primary : colors.textPrimary,
+                        color: current
+                            ? colors.primary
+                            : read
+                            ? colors.textMuted
+                            : colors.textPrimary,
                         fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
@@ -1528,7 +1577,7 @@ class _EpisodeRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
+                        color: read ? colors.textMuted : colors.textSecondary,
                       ),
                     ),
                   ],

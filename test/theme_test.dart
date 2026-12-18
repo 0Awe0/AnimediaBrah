@@ -70,6 +70,14 @@ void main() {
           greaterThanOrEqualTo(4.5),
         );
       });
+
+      test('${entry.key}: muted read text on muted surface', () {
+        final blended = Color.alphaBlend(colors.textMuted, colors.surfaceMuted);
+        expect(
+          contrast(blended, colors.surfaceMuted),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
     }
   });
 

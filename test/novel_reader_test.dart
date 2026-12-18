@@ -168,6 +168,35 @@ void main() {
     expect(find.textContaining('%'), findsWidgets);
   });
 
+  testWidgets('chapter list sorts newest first, shades read rows, and saves', (
+    tester,
+  ) async {
+    await repository.setChaptersCompleted(entry.id!, {
+      chapters.last.id!,
+    }, completed: true);
+    chapters = await repository.chaptersFor(entry.id!);
+    final store = await pumpReader(tester);
+
+    await tester.tap(find.byTooltip('Chapter list'));
+    await tester.pumpAndSettle();
+
+    final second = find.byKey(ValueKey('reader-chapter-${chapters.last.id}'));
+    final first = find.byKey(ValueKey('reader-chapter-${chapters.first.id}'));
+    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(first).dy));
+
+    final colors = AnimediaColors.dark();
+    expect(tester.widget<Material>(second).color, colors.surfaceMuted);
+    expect(tester.widget<Material>(first).color, colors.surfaceRaised);
+    expect(find.text('Latest first'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sort chapters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oldest first'), findsOneWidget);
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.saved.chapterOrder, ChapterOrder.oldestFirst);
+  });
+
   testWidgets('theme, font size, and settings persist', (tester) async {
     final store = await pumpReader(tester);
 

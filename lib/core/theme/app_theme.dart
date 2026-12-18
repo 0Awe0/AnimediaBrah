@@ -165,6 +165,10 @@ class AnimediaColors extends ThemeExtension<AnimediaColors> {
   final Color onError;
   final Color scrim;
 
+  /// Softened primary ink that stays readable on [surfaceMuted], used for
+  /// already-read rows.
+  Color get textMuted => textPrimary.withValues(alpha: 0.82);
+
   @override
   AnimediaColors copyWith({
     Color? background,

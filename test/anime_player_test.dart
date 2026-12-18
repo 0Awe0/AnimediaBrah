@@ -10,6 +10,7 @@ import 'package:animediabrah/core/database/app_database.dart';
 import 'package:animediabrah/core/services/cast_service.dart';
 import 'package:animediabrah/core/services/pip_service.dart';
 import 'package:animediabrah/core/services/playback_controller.dart';
+import 'package:animediabrah/core/storage/reader_settings_store.dart';
 import 'package:animediabrah/core/theme/app_theme.dart';
 import 'package:animediabrah/data/repositories/drift_library_repository.dart';
 import 'package:animediabrah/domain/entities/chapter.dart';
@@ -19,7 +20,20 @@ import 'package:animediabrah/domain/entities/library_entry.dart';
 import 'package:animediabrah/domain/services/chapter_content_service.dart';
 import 'package:animediabrah/features/player/presentation/anime_player_screen.dart';
 import 'package:animediabrah/features/reader/presentation/reader_providers.dart';
+import 'package:animediabrah/features/reader/presentation/reader_settings.dart';
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
+
+class _MemorySettingsStore extends ReaderSettingsStore {
+  ReaderSettings saved = const ReaderSettings();
+
+  @override
+  Future<ReaderSettings> load() async => saved;
+
+  @override
+  Future<void> save(ReaderSettings settings) async {
+    saved = settings;
+  }
+}
 
 class _FakePlayback implements PlaybackController {
   _FakePlayback()
@@ -245,6 +259,7 @@ void main() {
     double? resumeProgress,
     _FakePip? pip,
     _FakeCast? cast,
+    _MemorySettingsStore? store,
   }) async {
     tester.view.physicalSize = const Size(420, 860);
     tester.view.devicePixelRatio = 1;
@@ -266,6 +281,9 @@ void main() {
           ),
           pipServiceProvider.overrideWithValue(pip ?? _FakePip()),
           castServiceProvider.overrideWithValue(cast ?? _FakeCast()),
+          readerSettingsStoreProvider.overrideWithValue(
+            store ?? _MemorySettingsStore(),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -301,6 +319,49 @@ void main() {
     expect(find.byTooltip('Play'), findsWidgets);
     expect(find.text('+10s'), findsOneWidget);
     expect(find.text('−10s'), findsOneWidget);
+  });
+
+  testWidgets('episode list sorts newest first with true numbers and saves', (
+    tester,
+  ) async {
+    await repository.setChaptersCompleted(entry.id!, {
+      chapters.last.id!,
+    }, completed: true);
+    chapters = await repository.chaptersFor(entry.id!);
+    final store = _MemorySettingsStore();
+    await pumpPlayer(tester, store: store);
+
+    final second = find.byKey(ValueKey('episode-row-${chapters.last.id}'));
+    final first = find.byKey(ValueKey('episode-row-${chapters.first.id}'));
+    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(first).dy));
+    expect(find.text('Episode 2'), findsNWidgets(2));
+    expect(find.text('Now playing · episode 1'), findsOneWidget);
+
+    final colors = AnimediaColors.dark();
+    expect(tester.widget<Material>(second).color, colors.surfaceMuted);
+    expect(tester.widget<Material>(first).color, colors.surfaceRaised);
+    expect(find.text('Latest first'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Episodes'));
+    await tester.pumpAndSettle();
+
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+    expect(
+      tester.getTopLeft(inSheet(second)).dy,
+      lessThan(tester.getTopLeft(inSheet(first)).dy),
+    );
+    await tester.tap(inSheet(find.byTooltip('Sort episodes')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(inSheet(first)).dy,
+      lessThan(tester.getTopLeft(inSheet(second)).dy),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.saved.chapterOrder, ChapterOrder.oldestFirst);
   });
 
   testWidgets('play, pause, and ten-second seeks reach the engine', (

@@ -194,6 +194,40 @@ void main() {
     expect(find.text('3 chapters'), findsOneWidget);
   });
 
+  testWidgets('chapter list sorts newest first, shades read rows, and saves', (
+    tester,
+  ) async {
+    final store = _MemorySettingsStore();
+    await repository.setChaptersCompleted(entry.id!, {
+      chapters[1].id!,
+    }, completed: true);
+    chapters = await repository.chaptersFor(entry.id!);
+    await pumpReader(tester, store: store);
+
+    await tester.tap(find.byTooltip('Chapter list').first);
+    await tester.pumpAndSettle();
+
+    final third = find.byKey(ValueKey('reader-chapter-${chapters[2].id}'));
+    final second = find.byKey(ValueKey('reader-chapter-${chapters[1].id}'));
+    final first = find.byKey(ValueKey('reader-chapter-${chapters[0].id}'));
+    expect(tester.getTopLeft(third).dy, lessThan(tester.getTopLeft(second).dy));
+    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(first).dy));
+
+    final colors = AnimediaColors.dark();
+    expect(tester.widget<Material>(third).color, colors.surface);
+    expect(tester.widget<Material>(second).color, colors.surfaceMuted);
+    expect(tester.widget<Material>(first).color, colors.surfaceRaised);
+    expect(find.text('Latest first'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sort chapters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oldest first'), findsOneWidget);
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
+    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(third).dy));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.saved.chapterOrder, ChapterOrder.oldestFirst);
+  });
+
   testWidgets('reader settings sheet changes the layout and persists', (
     tester,
   ) async {

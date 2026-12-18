@@ -24,6 +24,14 @@ void main() {
     expect(settings.mangaLayout, MangaLayout.vertical);
     expect(settings.novelTheme, NovelTheme.softDark);
     expect(settings.brightness, 1);
+    expect(settings.chapterOrder, ChapterOrder.latestFirst);
+  });
+
+  test('chapter order toggles and keeps canonical indices', () {
+    expect(ChapterOrder.latestFirst.toggled, ChapterOrder.oldestFirst);
+    expect(ChapterOrder.oldestFirst.toggled, ChapterOrder.latestFirst);
+    expect(ChapterOrder.latestFirst.displayIndices(3), [2, 1, 0]);
+    expect(ChapterOrder.oldestFirst.displayIndices(3), [0, 1, 2]);
   });
 
   test('saved settings round-trip', () async {
@@ -43,6 +51,7 @@ void main() {
       novelFontSize: 22,
       novelLineHeight: 1.9,
       novelMargin: 36,
+      chapterOrder: ChapterOrder.oldestFirst,
     );
 
     await store.save(saved);
@@ -62,6 +71,7 @@ void main() {
     expect(loaded.novelFontSize, 22);
     expect(loaded.novelLineHeight, 1.9);
     expect(loaded.novelMargin, 36);
+    expect(loaded.chapterOrder, ChapterOrder.oldestFirst);
   });
 
   test('corrupt settings fall back to defaults', () async {
@@ -74,7 +84,8 @@ void main() {
   test('unknown enum names and out-of-range numbers are repaired', () async {
     await file.writeAsString(
       '{"mangaLayout":"hologram","brightness":9,'
-      '"novelFontSize":2,"novelLineHeight":9,"tapZoneAction":"dance"}',
+      '"novelFontSize":2,"novelLineHeight":9,"tapZoneAction":"dance",'
+      '"chapterOrder":"sideways"}',
     );
     final store = ReaderSettingsStore(file: file);
     final settings = await store.load();
@@ -84,5 +95,6 @@ void main() {
     expect(settings.novelFontSize, 14);
     expect(settings.novelLineHeight, 2.2);
     expect(settings.tapZoneAction, TapZoneAction.turnPage);
+    expect(settings.chapterOrder, ChapterOrder.latestFirst);
   });
 }

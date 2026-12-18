@@ -126,6 +126,10 @@ class ReaderSettingsController extends Notifier<ReaderSettings> {
     _set(state.copyWith(novelMargin: margin.clamp(12, 48)));
   }
 
+  void setChapterOrder(ChapterOrder order) {
+    _set(state.copyWith(chapterOrder: order));
+  }
+
   void reset() {
     _set(const ReaderSettings());
   }
