@@ -57,8 +57,8 @@ class HistoryScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Clear all history?'),
         content: const Text(
-          'Your saved titles stay in the library. Only the reading and '
-          'watching positions are removed.',
+          'Your saved titles and read marks stay. Clearing history only '
+          'removes the reading and watching positions.',
         ),
         actions: [
           TextButton(

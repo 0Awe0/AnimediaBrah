@@ -230,12 +230,16 @@ void main() {
     await tester.pumpAndSettle();
     final finished = await repository.chaptersFor(libraryId);
     expect(finished.every((chapter) => chapter.readAt != null), isTrue);
-    for (final chapter in finished) {
-      expect(
-        (await repository.historyForChapter(libraryId, chapter.id!))!.completed,
-        isTrue,
-      );
-    }
+    // The fixture's second chapter had no history; marking it read must not
+    // create one. The first chapter's earlier progress stays untouched.
+    expect(
+      await repository.historyForChapter(libraryId, finished.last.id!),
+      isNull,
+    );
+    expect(
+      await repository.historyForChapter(libraryId, finished.first.id!),
+      isNotNull,
+    );
 
     await selectAll();
     await tester.tap(find.text('Mark'));
@@ -247,7 +251,7 @@ void main() {
     expect(reset.last.isDownloaded, isTrue);
     expect(
       await repository.historyForChapter(libraryId, reset.first.id!),
-      isNull,
+      isNotNull,
     );
   });
 

@@ -162,7 +162,7 @@ class LibraryCard extends StatelessWidget {
                 ],
               ),
             ),
-          if (item.isStarted)
+          if (item.hasProgress)
             Positioned(
               left: 0,
               right: 0,

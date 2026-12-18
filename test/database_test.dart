@@ -272,15 +272,48 @@ void main() {
     final remaining = await db.watchHistory().first;
     expect(remaining, hasLength(1));
     expect(remaining.single.chapterId, secondChapterId);
-    expect((await db.chaptersFor(libraryId)).first.readAt, isNull);
+    final afterDelete = await db.chaptersFor(libraryId);
+    expect(afterDelete.first.readAt, isNull);
+    expect(afterDelete.last.readAt, isNotNull);
 
     await db.clearAllHistory();
     expect(await db.watchHistory().first, isEmpty);
     expect(await db.watchActivityDays().first, isEmpty);
-    expect(
-      (await db.chaptersFor(libraryId)).every((c) => c.readAt == null),
-      isTrue,
+    final afterClear = await db.chaptersFor(libraryId);
+    expect(afterClear.first.readAt, isNull);
+    expect(afterClear.last.readAt, isNotNull);
+  });
+
+  test('manual read marks stay separate from history', () async {
+    final libraryId = await addEntry();
+    final firstId = await addChapter(libraryId, 'Chapter 1', 0);
+    final secondId = await addChapter(libraryId, 'Chapter 2', 1);
+
+    await db.setChaptersCompleted(libraryId, {firstId}, completed: true);
+    var chapters = await db.chaptersFor(libraryId);
+    expect(chapters.first.readAt, isNotNull);
+    expect(chapters.last.readAt, isNull);
+    expect(await db.watchHistory().first, isEmpty);
+    expect(await db.watchContinue().first, isEmpty);
+    expect(await db.watchActivityDays().first, isEmpty);
+
+    await db.recordProgress(
+      libraryId: libraryId,
+      chapterId: secondId,
+      progress: 1,
+      completed: true,
     );
+    expect(await db.watchHistory().first, hasLength(1));
+
+    await db.setChaptersCompleted(libraryId, {secondId}, completed: false);
+    chapters = await db.chaptersFor(libraryId);
+    expect(chapters.last.readAt, isNull);
+    expect(await db.latestHistoryFor(libraryId), isNotNull);
+
+    await db.clearAllHistory();
+    chapters = await db.chaptersFor(libraryId);
+    expect(chapters.first.readAt, isNotNull);
+    expect(await db.watchHistory().first, isEmpty);
   });
 
   test('creates collections and tracks their titles', () async {

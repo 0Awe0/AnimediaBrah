@@ -458,36 +458,33 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Marks chapters read or unread without touching reading history.
+  ///
+  /// Manual marks are separate from [HistoryEntries]: history only lists
+  /// chapters the user actually opened.
   Future<void> setChaptersCompleted(
     int libraryId,
     Set<int> chapterIds, {
     required bool completed,
-  }) => transaction(() async {
-    final selected = (await chaptersFor(libraryId))
-        .where((chapter) => chapterIds.contains(chapter.id));
-    for (final chapter in selected) {
-      if (completed && chapter.readAt == null) {
-        await recordProgress(
-          libraryId: libraryId,
-          chapterId: chapter.id,
-          progress: 1,
-          completed: true,
-        );
-      } else if (!completed) {
-        await (delete(historyEntries)..where(
-              (row) =>
-                  row.libraryId.equals(libraryId) &
-                  row.chapterId.equals(chapter.id) &
-                  row.completed,
-            ))
-            .go();
-        if (chapter.readAt != null) {
-          await (update(chapters)..where((row) => row.id.equals(chapter.id)))
-              .write(const ChaptersCompanion(readAt: Value(null)));
-        }
-      }
+  }) async {
+    if (chapterIds.isEmpty) {
+      return;
     }
-  });
+    if (completed) {
+      await (update(chapters)..where(
+            (row) =>
+                row.libraryId.equals(libraryId) &
+                row.id.isIn(chapterIds) &
+                row.readAt.isNull(),
+          ))
+          .write(ChaptersCompanion(readAt: Value(DateTime.now())));
+    } else {
+      await (update(chapters)..where(
+            (row) => row.libraryId.equals(libraryId) & row.id.isIn(chapterIds),
+          ))
+          .write(const ChaptersCompanion(readAt: Value(null)));
+    }
+  }
 
   Stream<List<ContinueRecord>> watchContinue() {
     final query = select(historyEntries).join([
@@ -521,9 +518,6 @@ class AppDatabase extends _$AppDatabase {
       await (delete(
         historyEntries,
       )..where((t) => t.libraryId.equals(libraryId))).go();
-
-      await (update(chapters)..where((t) => t.libraryId.equals(libraryId)))
-          .write(const ChaptersCompanion(readAt: Value(null)));
     });
   }
 
@@ -537,10 +531,6 @@ class AppDatabase extends _$AppDatabase {
                 t.libraryId.equals(libraryId) & t.chapterId.equals(chapterId),
           ))
           .go();
-
-      await (update(chapters)..where((t) => t.id.equals(chapterId))).write(
-        const ChaptersCompanion(readAt: Value(null)),
-      );
     });
   }
 
@@ -548,8 +538,6 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await delete(historyEntries).go();
       await delete(activityDays).go();
-      await update(chapters)
-          .write(const ChaptersCompanion(readAt: Value(null)));
     });
   }
 

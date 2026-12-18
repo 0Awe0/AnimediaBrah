@@ -80,7 +80,7 @@ class LibraryFilter {
     if (downloadedOnly && !item.hasDownloads) {
       return false;
     }
-    if (inProgressOnly && (!item.isStarted || item.isCompleted)) {
+    if (inProgressOnly && (!item.hasProgress || item.isCompleted)) {
       return false;
     }
 

@@ -252,7 +252,7 @@ class _TitleSummary extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                   Flexible(
                     child: Text(
-                      item.isStarted
+                      item.hasProgress
                           ? video
                                 ? 'Continue watching'
                                 : 'Continue reading'

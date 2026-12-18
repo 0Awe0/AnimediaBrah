@@ -35,6 +35,9 @@ class LibraryItem {
 
   bool get isStarted => history != null;
 
+  /// True once the user has either opened the title or marked a chapter read.
+  bool get hasProgress => isStarted || readCount > 0;
+
   /// Chapters the user has finished at least once.
   int get readCount =>
       chapters.where((chapter) => chapter.readAt != null).length;
@@ -93,6 +96,13 @@ class LibraryItem {
   /// offered until the whole title is done.
   Chapter? get resumeChapter {
     if (!isStarted) {
+      if (readCount > 0) {
+        for (final chapter in chapters) {
+          if (chapter.readAt == null) {
+            return chapter;
+          }
+        }
+      }
       return firstChapter;
     }
     final current = currentChapter ?? firstChapter;
@@ -135,6 +145,9 @@ class LibraryItem {
 
     final chapter = currentChapter;
     if (chapter == null) {
+      if (readCount > 0) {
+        return 'Read $readCount of $chapterCount';
+      }
       return chapterCountLabel;
     }
 

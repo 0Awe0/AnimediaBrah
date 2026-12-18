@@ -240,6 +240,33 @@ void main() {
     expect(lantern.resumeChapter!.id, 21);
   });
 
+  test('manual read marks count as progress without history', () {
+    final marked = item(
+      id: 6,
+      title: 'Marked Only',
+      type: ContentType.manga,
+      chapters: [
+        chapter(6, id: 61, read: true),
+        chapter(6, id: 62, position: 1),
+        chapter(6, id: 63, position: 2),
+      ],
+    );
+
+    expect(marked.isStarted, isFalse);
+    expect(marked.hasProgress, isTrue);
+    expect(marked.readCount, 1);
+    expect(marked.statusLabel, 'Read 1 of 3');
+    expect(marked.resumeChapter!.id, 62);
+    expect(marked.progress, closeTo(1 / 3, 0.0001));
+    expect(
+      selectLibraryItems(
+        [marked],
+        const LibrarySelection(filter: LibraryFilter(inProgressOnly: true)),
+      ).map((item) => item.id),
+      [6],
+    );
+  });
+
   test('finishing one chapter does not finish a whole series', () {
     final series = item(
       id: 4,

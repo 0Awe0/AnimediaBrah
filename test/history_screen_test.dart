@@ -129,5 +129,7 @@ void main() {
 
     await tearDownWidget(tester);
     expect(await repository.latestHistoryFor(libraryId), isNull);
+    final chaptersAfterClear = await repository.chaptersFor(libraryId);
+    expect(chaptersAfterClear.last.readAt, isNotNull);
   });
 }
