@@ -356,10 +356,8 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Expanded(
-                      child: ListView.separated(
+                      child: ListView.builder(
                         itemCount: indices.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: AppSpacing.xs),
                         itemBuilder: (context, index) {
                           final chapter =
                               widget.session.chapters[indices[index]];
@@ -373,9 +371,7 @@ class _NovelReaderScreenState extends ConsumerState<NovelReaderScreen> {
                                 : read
                                 ? colors.surfaceMuted
                                 : colors.surface,
-                            borderRadius: AppRadii.cardRadius,
                             child: InkWell(
-                              borderRadius: AppRadii.cardRadius,
                               onTap: () {
                                 final id = chapter.id;
                                 Navigator.of(context).pop();

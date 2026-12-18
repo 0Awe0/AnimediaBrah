@@ -507,10 +507,8 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Expanded(
-                      child: ListView.separated(
+                      child: ListView.builder(
                         itemCount: indices.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: AppSpacing.xs),
                         itemBuilder: (context, index) {
                           final chapterIndex = indices[index];
                           final chapter = widget.session.chapters[chapterIndex];
@@ -1407,19 +1405,16 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
         ),
         const SizedBox(height: AppSpacing.xs),
         for (final chapterIndex in indices)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: _EpisodeRow(
-              chapter: widget.session.chapters[chapterIndex],
-              number: chapterIndex + 1,
-              current: chapterIndex == widget.session.chapterIndex,
-              onTap: () {
-                final id = widget.session.chapters[chapterIndex].id;
-                if (id != null && chapterIndex != widget.session.chapterIndex) {
-                  context.replace('/read/$id');
-                }
-              },
-            ),
+          _EpisodeRow(
+            chapter: widget.session.chapters[chapterIndex],
+            number: chapterIndex + 1,
+            current: chapterIndex == widget.session.chapterIndex,
+            onTap: () {
+              final id = widget.session.chapters[chapterIndex].id;
+              if (id != null && chapterIndex != widget.session.chapterIndex) {
+                context.replace('/read/$id');
+              }
+            },
           ),
       ],
     );
@@ -1539,9 +1534,7 @@ class _EpisodeRow extends StatelessWidget {
           : read
           ? colors.surfaceMuted
           : colors.surface,
-      borderRadius: AppRadii.cardRadius,
       child: InkWell(
-        borderRadius: AppRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xs),

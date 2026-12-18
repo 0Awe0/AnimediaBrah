@@ -479,6 +479,7 @@ class _ChapterListState extends ConsumerState<_ChapterList> {
                   : _ChapterAction.finish;
               return ListTile(
                 key: ValueKey('library-chapter-$id'),
+                shape: const RoundedRectangleBorder(),
                 selected: selected,
                 tileColor: read ? colors.surfaceMuted : null,
                 selectedTileColor: colors.primary.withValues(alpha: 0.16),
