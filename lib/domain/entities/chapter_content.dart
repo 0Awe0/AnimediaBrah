@@ -46,3 +46,10 @@ class ChapterContentException implements Exception {
   @override
   String toString() => message;
 }
+
+/// The public HTML loaded, but playback needs the page's own player.
+class WebPlaybackRequired extends ChapterContentException {
+  const WebPlaybackRequired(this.url, super.message);
+
+  final Uri url;
+}

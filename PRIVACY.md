@@ -28,8 +28,9 @@ AnimediaBrah only contacts these destinations, and only when needed:
 - **Sites you choose to search.** The optional "Search added sources online"
   action opens the source you select in your browser with your query; only
   that source receives it.
-- **Website playback.** Choosing **Watch in app** opens the saved episode page
-  in the system web view. The website can run its own scripts and store browser
+- **Website playback.** Choosing **Watch in app** or playing a saved episode
+  without a direct stream loads the page in the system web view to display the
+  video. The website can run its own scripts and store browser
   data. This view is separate from Brave and is never used to import links.
 - **Brave.** Links open in your installed Brave browser, and only after you
   tap **Open in Brave** or choose a source. Trackers (AniList, MyAnimeList,

@@ -133,6 +133,19 @@ void main() {
     expect(content.mimeType, 'application/x-mpegURL');
   });
 
+  test('web playback keeps the requested episode and language', () async {
+    final service = serviceFor(
+      ExtractedPage(url: base, title: 'Episode 1', extractorId: 'fake-site'),
+    );
+    final episode = Uri.parse(
+      'https://example.com/watch/lantern?ep=1&lang=sub',
+    );
+    await expectLater(
+      service.loadVideo(chapterWith(episode.toString())),
+      throwsA(isA<WebPlaybackRequired>().having((e) => e.url, 'url', episode)),
+    );
+  });
+
   test('extractor failures become friendly reader errors', () async {
     final service = serviceFor(
       ExtractedPage(url: base, title: 'unused', extractorId: 'fake-site'),

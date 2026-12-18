@@ -24,6 +24,7 @@ import '../../reader/presentation/reader_providers.dart';
 import '../../reader/presentation/reader_settings.dart';
 import '../../reader/presentation/widgets/chapter_sort_button.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
+import 'episode_web_player.dart';
 
 /// Full-screen anime player with HLS/MP4 playback and gesture controls.
 class AnimePlayerScreen extends ConsumerStatefulWidget {
@@ -858,6 +859,11 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
     final chapterOrder = ref.watch(
       readerSettingsProvider.select((settings) => settings.chapterOrder),
     );
+
+    if (_error case WebPlaybackRequired(:final url)
+        when url.userInfo.isEmpty && EpisodeWebPlayer.isAvailable) {
+      return EpisodeWebPlayer(url: url, title: widget.session.chapter.title);
+    }
 
     if (_error != null) {
       return ReaderErrorScreen(

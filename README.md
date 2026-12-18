@@ -53,9 +53,9 @@ Brave may be unavailable to the importer. A series needs readable chapter or
 episode links to import as a list. Re-importing or checking for updates
 preserves saved chapters and progress.
 
-Paste a watch or episode link and choose **Watch in app** to use the site's
-player inside AnimediaBrah. For a saved episode the native player can't open,
-choose **Watch on website → Watch in app**. The website player
+Paste a watch or episode link and choose **Watch in app**, or select a saved
+episode. When the HTML has no direct stream, AnimediaBrah loads the page in
+the background and shows just its video player. The website player
 doesn't save an AnimediaBrah watch position. On Windows, it requires the
 Microsoft Edge WebView2 Runtime.
 

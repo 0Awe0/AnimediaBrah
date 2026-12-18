@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -27,12 +28,13 @@ final _episodeWebViewEnvironmentProvider = FutureProvider<WebViewEnvironment>((
   return environment;
 });
 
-/// Lets the website play the saved episode without handing its stream to the
-/// native player. Only opened in response to the user's playback choice.
+/// Keep the original player in its document so playback stays in the site's
+/// own session, even for cross-origin frames. Never read the stream or cookies.
 class EpisodeWebPlayer extends ConsumerStatefulWidget {
-  const EpisodeWebPlayer({super.key, required this.url});
+  const EpisodeWebPlayer({super.key, required this.url, this.title});
 
   final Uri url;
+  final String? title;
 
   static bool get isAvailable =>
       (Platform.isAndroid || Platform.isWindows) &&
@@ -43,9 +45,79 @@ class EpisodeWebPlayer extends ConsumerStatefulWidget {
 }
 
 class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
+  // Keep the frame mounted: moving it to another parent reloads the video.
+  static const _focusPlayer = r'''
+(() => {
+  const players = [...document.querySelectorAll('iframe, video')].filter(el => {
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 160 || rect.height < 90 || el.closest('aside,footer')) return false;
+    if (el.matches('video')) return true;
+    return el.matches('[allowfullscreen], [allow*="fullscreen"], [src*="/embed/"]')
+      || !!el.closest('[id*="player" i], [class*="player" i], [class*="video" i]');
+  });
+  const area = el => el.clientWidth * el.clientHeight;
+  const el = players.sort((a,b) => area(b) - area(a))[0];
+  if (!el) return false;
+  const player = el.matches('video') ? el.closest('.video-js,.plyr,[id*="player" i]') || el : el;
+  const css = (node, props) => {
+    for (const [name,value] of Object.entries(props)) node.style.setProperty(name,value,'important');
+  };
+  if (player.showPopover) {
+    // The top layer escapes clipping and stacking contexts without moving the frame.
+    player.popover = 'manual';
+    player.showPopover();
+  } else {
+    for (let node = player.parentElement; node; node = node.parentElement) {
+      css(node, {transform:'none',filter:'none',perspective:'none',contain:'none',
+        'will-change':'auto',animation:'none','clip-path':'none',overflow:'visible',
+        'border-radius':'0',opacity:'1','content-visibility':'visible'});
+    }
+  }
+  css(document.documentElement,{overflow:'hidden',background:'black'});
+  css(document.body,{overflow:'hidden',background:'black',margin:'0'});
+  css(player,{position:'fixed',inset:'0',width:'100vw',height:'100vh',
+    'max-width':'none','max-height':'none','z-index':'2147483647',margin:'0',
+    border:'0',padding:'0',background:'black','border-radius':'0',visibility:'visible',transform:'none'});
+  return true;
+})()
+''';
+
   bool _loading = true;
   bool _failed = false;
   int _attempt = 0;
+  int _navigation = 0;
+  Timer? _timeout;
+
+  @override
+  void dispose() {
+    _timeout?.cancel();
+    super.dispose();
+  }
+
+  void _fail() {
+    if (!mounted) return;
+    _timeout?.cancel();
+    _navigation++;
+    setState(() => _failed = true);
+  }
+
+  Future<void> _findPlayer(InAppWebViewController controller) async {
+    final navigation = ++_navigation;
+    while (mounted && !_failed && navigation == _navigation) {
+      try {
+        final found = await controller.evaluateJavascript(source: _focusPlayer);
+        if (!mounted || navigation != _navigation) return;
+        if (found == true) {
+          _timeout?.cancel();
+          setState(() => _loading = false);
+          return;
+        }
+      } catch (_) {
+        // The document may still be initializing or navigating.
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +127,8 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
         : const AsyncData(null);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.url.host)),
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: Text(widget.title ?? 'Episode player')),
       body: SafeArea(
         top: false,
         child: !EpisodeWebPlayer.isAvailable
@@ -87,7 +160,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
             _loading = true;
             _attempt++;
           }),
-          child: const Text('Reload episode page'),
+          child: const Text('Retry video'),
         ),
       );
     }
@@ -103,7 +176,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
             javaScriptEnabled: true,
             javaScriptBridgeEnabled: false,
             javaScriptCanOpenWindowsAutomatically: false,
-            mediaPlaybackRequiresUserGesture: true,
+            mediaPlaybackRequiresUserGesture: false,
             useShouldOverrideUrlLoading: true,
             useOnDownloadStart: true,
             supportMultipleWindows: true,
@@ -143,21 +216,23 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
             action: SafeBrowsingResponseAction.BACK_TO_SAFETY,
           ),
           onLoadStart: (_, _) {
-            if (mounted) setState(() => _loading = true);
+            if (!mounted) return;
+            _navigation++;
+            _timeout?.cancel();
+            _timeout = Timer(const Duration(seconds: 30), _fail);
+            setState(() => _loading = true);
           },
-          onLoadStop: (_, _) {
-            if (mounted) setState(() => _loading = false);
-          },
+          onLoadStop: (controller, _) => _findPlayer(controller),
           onReceivedError: (_, request, _) {
             if (mounted && request.isForMainFrame == true) {
-              setState(() => _failed = true);
+              _fail();
             }
           },
         ),
         if (_loading)
-          const Align(
-            alignment: Alignment.topCenter,
-            child: LinearProgressIndicator(),
+          const ColoredBox(
+            color: Colors.black,
+            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );

@@ -82,7 +82,8 @@ class ChapterContentService implements OfflineContentLoader {
     final page = await _extract(uri);
     final video = page.video;
     if (video == null) {
-      throw ChapterContentException(
+      throw WebPlaybackRequired(
+        uri,
         page.hasEmbeddedPlayer
             ? 'This episode uses a web player. Open the episode page to watch.'
             : "AnimediaBrah couldn't find a video it can play directly. "
