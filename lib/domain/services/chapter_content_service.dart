@@ -84,9 +84,9 @@ class ChapterContentService implements OfflineContentLoader {
     if (video == null) {
       throw ChapterContentException(
         page.hasEmbeddedPlayer
-            ? 'This episode uses an embedded player that needs a browser.'
-            : 'No playable video was found on the episode page. '
-                  'The site may not have a stream available for it.',
+            ? 'This episode uses a web player. Open the episode page to watch.'
+            : "AnimediaBrah couldn't find a video it can play directly. "
+                  'The episode may still play on the website.',
       );
     }
     final videoUrl = _webUri(video.url.toString());

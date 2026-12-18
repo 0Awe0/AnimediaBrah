@@ -50,9 +50,9 @@ Uri? webUriFromText(String text) {
 }
 
 /// Route location for choosing whether to open or import a link.
-String browseLocationFor(Uri uri) {
+String browseLocationFor(Uri uri, {bool forPlayback = false}) {
   return Uri(
     path: '/browse',
-    queryParameters: {'url': uri.toString()},
+    queryParameters: {'url': uri.toString(), if (forPlayback) 'playback': '1'},
   ).toString();
 }

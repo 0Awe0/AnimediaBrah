@@ -18,7 +18,6 @@ import 'package:animediabrah/domain/entities/chapter_content.dart';
 import 'package:animediabrah/domain/entities/content_type.dart';
 import 'package:animediabrah/domain/entities/library_entry.dart';
 import 'package:animediabrah/domain/services/chapter_content_service.dart';
-import 'package:animediabrah/features/browser/presentation/browser_providers.dart';
 import 'package:animediabrah/features/player/presentation/anime_player_screen.dart';
 import 'package:animediabrah/features/reader/presentation/reader_providers.dart';
 import 'package:animediabrah/features/reader/presentation/reader_settings.dart';
@@ -235,7 +234,7 @@ void main() {
       ChapterDraft(
         title: 'Episode 1',
         number: '1',
-        url: 'https://example.com/watch/lantern?ep=1',
+        url: 'https://example.com/anime/lantern/1',
       ),
       ChapterDraft(
         title: 'Episode 2',
@@ -261,7 +260,6 @@ void main() {
     _FakePip? pip,
     _FakeCast? cast,
     _MemorySettingsStore? store,
-    Future<bool> Function(Uri)? openBrave,
   }) async {
     tester.view.physicalSize = const Size(420, 860);
     tester.view.devicePixelRatio = 1;
@@ -274,7 +272,6 @@ void main() {
       ProviderScope(
         overrides: [
           libraryRepositoryProvider.overrideWithValue(repository),
-          if (openBrave != null) openBraveProvider.overrideWithValue(openBrave),
           chapterContentServiceProvider.overrideWithValue(
             _FakeVideoService(
               failure: failure,
@@ -401,31 +398,13 @@ void main() {
     expect(playback.lastRate, 1.5);
   });
 
-  testWidgets('loading failures open the episode only on request', (
-    tester,
-  ) async {
-    final opened = <Uri>[];
-    await pumpPlayer(
-      tester,
-      failure: 'The stream is resting.',
-      openBrave: (uri) async {
-        opened.add(uri);
-        return false;
-      },
-    );
+  testWidgets('loading failures show a friendly message', (tester) async {
+    await pumpPlayer(tester, failure: 'The stream is resting.');
 
     expect(find.text("Couldn't open that episode"), findsOneWidget);
     expect(find.text('The stream is resting.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    expect(playback.openedUrls, isEmpty);
-    expect(opened, isEmpty);
-
-    await tester.tap(find.text('Open in Brave'));
-    await tester.pumpAndSettle();
-
-    expect(opened, [Uri.parse('https://example.com/watch/lantern?ep=1')]);
-    expect(find.text('Could not open Brave.'), findsOneWidget);
-    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.text('Watch on website'), findsOneWidget);
   });
 
   testWidgets('quality sheet swaps streams and keeps the position', (

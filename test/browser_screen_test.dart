@@ -11,6 +11,7 @@ import 'package:animediabrah/domain/services/content_type_detector.dart';
 import 'package:animediabrah/domain/services/link_import_service.dart';
 import 'package:animediabrah/features/browser/presentation/browser_providers.dart';
 import 'package:animediabrah/features/browser/presentation/browser_screen.dart';
+import 'package:animediabrah/features/player/presentation/episode_web_player.dart';
 import 'package:animediabrah_extractors/animediabrah_extractors.dart';
 
 class _FixedExtractor implements ContentExtractor {
@@ -72,6 +73,7 @@ void main() {
     Uri url, {
     required Future<bool> Function(Uri) launch,
     Size size = const Size(420, 820),
+    bool forPlayback = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -84,11 +86,12 @@ void main() {
       ProviderScope(
         overrides: [
           openBraveProvider.overrideWithValue(launch),
+          episodeWebPlayerAvailableProvider.overrideWithValue(true),
           linkImportServiceProvider.overrideWithValue(service),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
-          home: BrowserScreen(initialUrl: url),
+          home: BrowserScreen(initialUrl: url, forPlayback: forPlayback),
         ),
       ),
     );
@@ -124,6 +127,49 @@ void main() {
     final library = await repository.libraryOnce();
     expect(library, hasLength(1));
     expect(await repository.chaptersFor(library.single.id!), hasLength(2));
+  });
+
+  testWidgets(
+    'a pasted episode can play in app without importing or launching Brave',
+    (tester) async {
+      final uri = Uri.parse('https://example.com/watch/lantern?ep=1&lang=sub');
+      await pumpBrowser(
+        tester,
+        uri,
+        launch: (_) async => fail('Watch in app must not open Brave'),
+      );
+      await tester.tap(find.text('Watch in app'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EpisodeWebPlayer>(find.byType(EpisodeWebPlayer)).url,
+        uri,
+      );
+      expect(await repository.libraryOnce(), isEmpty);
+    },
+  );
+
+  testWidgets('website playback opens the exact episode after confirmation', (
+    tester,
+  ) async {
+    final uri = Uri.parse('https://example.com/watch/lantern?ep=1&lang=sub');
+    final opened = <Uri>[];
+    await pumpBrowser(
+      tester,
+      uri,
+      forPlayback: true,
+      launch: (target) async {
+        opened.add(target);
+        return true;
+      },
+    );
+
+    expect(find.text('Watch on website'), findsOneWidget);
+    expect(find.text('Watch in app'), findsOneWidget);
+    expect(find.text('Add this link to library'), findsNothing);
+    expect(opened, isEmpty);
+    await tester.tap(find.text('Open in Brave'));
+    await tester.pumpAndSettle();
+    expect(opened, [uri]);
   });
 
   testWidgets('invalid initial links show a friendly dead end', (tester) async {

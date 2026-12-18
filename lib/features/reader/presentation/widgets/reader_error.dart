@@ -14,7 +14,7 @@ class ReaderErrorScreen extends StatelessWidget {
     required this.onRetry,
     this.onBack,
     this.sourceUrl,
-    this.onOpenInBrave,
+    this.forPlayback = false,
     this.title = "Couldn't open that chapter",
   });
 
@@ -24,8 +24,7 @@ class ReaderErrorScreen extends StatelessWidget {
 
   /// Original chapter or page address, offered as a browser fallback.
   final Uri? sourceUrl;
-
-  final ValueChanged<Uri>? onOpenInBrave;
+  final bool forPlayback;
 
   final String title;
 
@@ -45,7 +44,6 @@ class ReaderErrorScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final sourceUrl = this.sourceUrl;
-    final openInBrave = onOpenInBrave;
     final canOpenInBrowser =
         sourceUrl != null &&
         (sourceUrl.scheme == 'http' || sourceUrl.scheme == 'https') &&
@@ -95,19 +93,22 @@ class ReaderErrorScreen extends StatelessWidget {
                       ),
                       if (canOpenInBrowser)
                         OutlinedButton.icon(
-                          onPressed: openInBrave == null
-                              ? () => context.push(browseLocationFor(sourceUrl))
-                              : () => openInBrave(sourceUrl),
+                          onPressed: () => context.push(
+                            browseLocationFor(
+                              sourceUrl,
+                              forPlayback: forPlayback,
+                            ),
+                          ),
                           icon: const Icon(AppIcons.linkSimple, size: 18),
                           label: Text(
-                            openInBrave == null
-                                ? 'Open in browser'
-                                : 'Open in Brave',
+                            forPlayback
+                                ? 'Watch on website'
+                                : 'Open in browser',
                           ),
                         ),
                     ],
                   ),
-                  if (canOpenInBrowser && openInBrave == null) ...[
+                  if (canOpenInBrowser && !forPlayback) ...[
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       'If the site uses a player or script this app cannot read, '

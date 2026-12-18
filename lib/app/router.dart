@@ -86,6 +86,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             BrowserScreen(
               initialUrl: uri,
               sourceQuery: state.extra is String ? state.extra as String : null,
+              forPlayback: state.uri.queryParameters['playback'] == '1',
             ),
           );
         },

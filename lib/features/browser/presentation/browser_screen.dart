@@ -6,15 +6,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/services/link_import_service.dart';
+import '../../player/presentation/episode_web_player.dart';
 import 'browser_providers.dart';
 import 'widgets/import_preview_sheet.dart';
 
+final episodeWebPlayerAvailableProvider = Provider<bool>(
+  (ref) => EpisodeWebPlayer.isAvailable,
+);
+
 /// Opens user-selected links in Brave and offers a separate HTTP import.
 class BrowserScreen extends ConsumerStatefulWidget {
-  const BrowserScreen({super.key, this.initialUrl, this.sourceQuery});
+  const BrowserScreen({
+    super.key,
+    this.initialUrl,
+    this.sourceQuery,
+    this.forPlayback = false,
+  });
 
   final Uri? initialUrl;
   final String? sourceQuery;
+  final bool forPlayback;
 
   @override
   ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
@@ -84,7 +95,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final uri = widget.initialUrl;
     final query = widget.sourceQuery;
     return Scaffold(
-      appBar: AppBar(title: const Text('Link options')),
+      appBar: AppBar(
+        title: Text(widget.forPlayback ? 'Watch on website' : 'Link options'),
+      ),
       body: SafeArea(
         top: false,
         child: Center(
@@ -103,7 +116,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                   else ...[
                     Text(uri.host, style: context.textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.md),
-                    FilledButton.icon(
+                    if (ref.watch(episodeWebPlayerAvailableProvider) &&
+                        uri.userInfo.isEmpty &&
+                        (widget.forPlayback || _isEpisodeLink(uri))) ...[
+                      FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => EpisodeWebPlayer(url: uri),
+                          ),
+                        ),
+                        icon: const Icon(AppIcons.play),
+                        label: const Text('Watch in app'),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                    OutlinedButton.icon(
                       onPressed: _opening ? null : _open,
                       icon: const Icon(AppIcons.link),
                       label: Text(_opening ? 'Opening…' : 'Open in Brave'),
@@ -113,15 +140,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                         'Could not open Brave. Install Brave and try again, '
                         'or copy the address above into your browser.',
                       ),
-                    const SizedBox(height: AppSpacing.xs),
-                    OutlinedButton(
-                      onPressed: _addToLibrary,
-                      child: const Text('Add this link to library'),
-                    ),
-                    const Text(
-                      'Import reads the public page without running scripts. '
-                      'Use the series link to find chapter or episode links.',
-                    ),
+                    if (!widget.forPlayback) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      OutlinedButton(
+                        onPressed: _addToLibrary,
+                        child: const Text('Add this link to library'),
+                      ),
+                      const Text(
+                        'Import reads the public page without running scripts. '
+                        'Use the series link to find chapter or episode links.',
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     SelectableText(uri.toString()),
                     if (query != null && query.isNotEmpty) ...[
@@ -143,4 +172,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       ),
     );
   }
+}
+
+bool _isEpisodeLink(Uri uri) {
+  return uri.pathSegments.any(
+        (part) =>
+            const {'watch', 'episode', 'episodes'}.contains(part.toLowerCase()),
+      ) ||
+      uri.queryParameters.keys.any(
+        (key) => const {'ep', 'episode'}.contains(key.toLowerCase()),
+      );
 }
