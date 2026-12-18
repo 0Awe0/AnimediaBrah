@@ -28,7 +28,10 @@ The generic parser covers most public pages already:
 
 - Open Graph, Twitter card, and JSON-LD metadata
 - chapter/episode links with numeric sorting, including numbered list items and
-  CJK labels such as `第3話`
+  CJK labels such as `第3話`, `data-episode`/`data-chapter` attributes, and
+  query links such as `?ep=3`
+- a "Watch now" or episode-list link on a series page, fetched to find the full
+  episode list when the landing page has no chapter links yet
 - main-content image lists, including lazy-loading attributes
 - `<video>`, `<source>`, `og:video`, and JSON-LD video URLs (HLS, DASH, MP4)
 - readable text from article/main containers

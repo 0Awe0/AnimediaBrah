@@ -146,6 +146,126 @@ void main() {
       },
     );
 
+    test(
+      'follows a Watch now link to read a card-style episode list',
+      () async {
+        final series = Uri.parse('https://example.com/anime/lantern/');
+        final watch = series.resolve('/watch/lantern');
+        final longSynopsis = 'A long episode synopsis. ' * 12;
+        final client = _FakeClient(
+          ExtractorResponse(
+            uri: series,
+            body: '''
+<title>Lantern - Watch Online</title>
+<a href="/watch2gether">Watch2gether</a>
+<a href="/watch/lantern">Watch Now</a>
+''',
+          ),
+          followUps: {
+            watch: ExtractorResponse(
+              uri: watch,
+              body:
+                  '''
+<title>Lantern</title>
+<div data-episodes-container>
+  <a class="ep-card" href="/watch/lantern?ep=1">
+    <img src="/placeholder.svg" alt="The First Light">
+    <h3>The First Light</h3>
+    <p>$longSynopsis</p>
+  </a>
+  <a class="ep-card" href="/watch/lantern/2" data-episode="2">
+    <img src="/placeholder.svg" alt="The Second Light">
+    <h3>The Second Light</h3>
+    <p>$longSynopsis</p>
+  </a>
+  <a class="ep-card" href="/watch/lantern?ep=3">
+    <img src="/placeholder.svg" alt="The Third Light">
+    <h3>03. The Third Light</h3>
+    <p>$longSynopsis</p>
+  </a>
+</div>
+''',
+            ),
+          },
+        );
+
+        final page = await GenericHtmlExtractor(client: client).extract(series);
+
+        expect(client.requests, [series, watch]);
+        expect(page.title, 'Lantern - Watch Online');
+        expect(page.chapters.map((chapter) => chapter.number), ['1', '2', '3']);
+        expect(page.chapters.map((chapter) => chapter.title), [
+          'The First Light',
+          'The Second Light',
+          '03. The Third Light',
+        ]);
+        expect(page.chapters.map((chapter) => chapter.url.toString()), [
+          'https://example.com/watch/lantern?ep=1',
+          'https://example.com/watch/lantern/2',
+          'https://example.com/watch/lantern?ep=3',
+        ]);
+        expect(
+          page.chapters.every((chapter) => chapter.thumbnailUrl == null),
+          isTrue,
+        );
+        expect(page.kindHint, ExtractedKind.anime);
+      },
+    );
+
+    test(
+      'uses data-episode markers to pick anime without episode URLs',
+      () async {
+        final page = Uri.parse('https://example.com/titles/lantern');
+        final synopsis = 'A long episode synopsis. ' * 12;
+        final client = _FakeClient(
+          ExtractorResponse(
+            uri: page,
+            body:
+                '''
+<a href="/play/lantern/1" data-episode="1">
+  <h3>Opening Light</h3>
+  <p>$synopsis</p>
+</a>
+<a href="/play/lantern/2" data-episode="2">
+  <h3>Second Light</h3>
+  <p>$synopsis</p>
+</a>
+''',
+          ),
+        );
+
+        final extracted = await GenericHtmlExtractor(client: client)
+            .extract(page);
+
+        expect(extracted.chapters.map((chapter) => chapter.number), ['1', '2']);
+        expect(extracted.chapters.map((chapter) => chapter.title), [
+          'Opening Light',
+          'Second Light',
+        ]);
+        expect(extracted.kindHint, ExtractedKind.anime);
+      },
+    );
+
+    test('ignores watch links on another host or unrelated path', () async {
+      final series = Uri.parse('https://example.com/anime/lantern/');
+      final client = _FakeClient(
+        ExtractorResponse(
+          uri: series,
+          body: '''
+<a href="https://other.example/watch/lantern">Watch Now</a>
+<a href="/watch/other-show">Watch Now</a>
+<a href="/watch2gether">Watch</a>
+<a href="#episodes">Episodes</a>
+''',
+        ),
+      );
+
+      final page = await GenericHtmlExtractor(client: client).extract(series);
+
+      expect(client.requests, [series]);
+      expect(page.chapters, isEmpty);
+    });
+
     test('reads metadata, images, video, and sorted chapters', () async {
       final client = _FakeClient(
         ExtractorResponse(

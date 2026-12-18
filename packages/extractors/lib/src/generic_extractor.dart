@@ -8,6 +8,13 @@ import 'exception.dart';
 import 'extractor.dart';
 import 'models.dart';
 
+class _ChapterExtraction {
+  const _ChapterExtraction(this.chapters, {required this.hasEpisodeMarkers});
+
+  final List<ExtractedChapter> chapters;
+  final bool hasEpisodeMarkers;
+}
+
 /// Generic public-HTML fallback. It reads whatever metadata, chapter links,
 /// images, text, and video sources it can find, without site-specific rules.
 class GenericHtmlExtractor implements ContentExtractor {
@@ -16,7 +23,7 @@ class GenericHtmlExtractor implements ContentExtractor {
 
   static final RegExp _chapterNumber = RegExp(
     r'\b(chapter|ch\.?|episode|ep\.?|part|volume|vol\.?)'
-    r'[\s\-_/:#=]*(\d+(?:\.\d+)?)',
+    r'[\s\-_/:#=?&]*(\d+(?:\.\d+)?)',
     caseSensitive: false,
   );
 
@@ -25,6 +32,10 @@ class GenericHtmlExtractor implements ContentExtractor {
   );
 
   static final RegExp _numericLabel = RegExp(r'^\d+(?:\.\d+)?$');
+
+  static final RegExp _leadingNumberLabel = RegExp(
+    r'^(\d+(?:\.\d+)?)\s*[.)\]:\-–—]\s*\S',
+  );
 
   static final RegExp _allChaptersLabel = RegExp(
     r'\ball\s+(?:the\s+)?(?:chapters|episodes)\b',
@@ -35,13 +46,33 @@ class GenericHtmlExtractor implements ContentExtractor {
     r'^all-(?:chapters|episodes)/?$',
   );
 
+  /// Links that open the episode list or watch page of a series.
+  static final RegExp _watchPageLabel = RegExp(
+    r'^(?:'
+    r'watch(?:\s+(?:now|online|free|all|all\s+episodes|episodes))?|'
+    r'start\s+watching|'
+    r'(?:view|see|show|load|browse)\s+(?:all\s+)?(?:the\s+)?episodes?|'
+    r'all\s+(?:the\s+)?episodes?|'
+    r'episode\s+list|'
+    r'episodes'
+    r')$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _episodeLabel = RegExp(
+    r'\b(?:episode|ep\.?)\s*\d+',
+    caseSensitive: false,
+  );
+
+  static final RegExp _episodePathSegment = RegExp(r'^(?:ep|episode)[-_]?\d+$');
+
   static final RegExp _navigationLabel = RegExp(
     r'^(?:next|previous|prev|first|last|back|newer|older)\b',
     caseSensitive: false,
   );
 
   static final RegExp _chapterListAncestor = RegExp(
-    r'chapter|episode|eplist|chlist|chapters|episodes',
+    r'(?:chapter|episode|eplist|chlist|chapters|episodes|\beps?\b)',
     caseSensitive: false,
   );
 
@@ -54,7 +85,8 @@ class GenericHtmlExtractor implements ContentExtractor {
   );
 
   static final RegExp _logoName = RegExp(
-    r'(^|[/_.-])(logo|icon|favicon|sprite|avatar|emoji|badge)([/_.-]|$)',
+    r'(^|[/_.-])(logo|icon|favicon|sprite|avatar|emoji|badge|placeholder|'
+    r'spacer|blank)([/_.-]|$)',
     caseSensitive: false,
   );
 
@@ -125,23 +157,37 @@ class GenericHtmlExtractor implements ContentExtractor {
 
     final base = response.uri;
     final document = html_parser.parse(response.body);
-    final chapters = _chapters(document, base);
-    final fullListUrl = _allChaptersLink(document, base);
+    final extracted = _chapters(document, base);
+    final fullListUrl =
+        _allChaptersLink(document, base) ??
+        (extracted.chapters.isEmpty ? _watchPageLink(document, base) : null);
     if (fullListUrl == null) {
-      return _parseDocument(document, base, chapters);
+      return _parseDocument(
+        document,
+        base,
+        extracted.chapters,
+        hasEpisodeMarkers: extracted.hasEpisodeMarkers,
+      );
     }
 
-    final allChapters = await _readAllChapters(fullListUrl, chapters);
-    return _parseDocument(document, base, allChapters);
+    final fullList = await _readAllChapters(fullListUrl, extracted);
+    return _parseDocument(
+      document,
+      base,
+      fullList.chapters,
+      hasEpisodeMarkers: fullList.hasEpisodeMarkers,
+    );
   }
 
   /// Parses already-fetched HTML without loading subresources or running scripts.
   ExtractedPage parseHtml(String body, Uri baseUri, {String? extractorId}) {
     final document = html_parser.parse(body);
+    final extracted = _chapters(document, baseUri);
     return _parseDocument(
       document,
       baseUri,
-      _chapters(document, baseUri),
+      extracted.chapters,
+      hasEpisodeMarkers: extracted.hasEpisodeMarkers,
       extractorId: extractorId,
     );
   }
@@ -150,6 +196,7 @@ class GenericHtmlExtractor implements ContentExtractor {
     Document document,
     Uri base,
     List<ExtractedChapter> chapters, {
+    bool hasEpisodeMarkers = false,
     String? extractorId,
   }) {
     final meta = _metaMap(document);
@@ -245,6 +292,7 @@ class GenericHtmlExtractor implements ContentExtractor {
       imageUrls: imageUrls,
       video: video,
       textContent: text,
+      kindHint: _kindHintFor(chapters, hasEpisodeMarkers),
       schemaTypes: schemaTypes,
       embedUrls: _embeds(document, base),
     );
@@ -602,26 +650,160 @@ class GenericHtmlExtractor implements ContentExtractor {
     return null;
   }
 
-  Future<List<ExtractedChapter>> _readAllChapters(
-    Uri url,
+  Uri? _watchPageLink(Document document, Uri base) {
+    for (final anchor in document.querySelectorAll('a[href]')) {
+      final rawLabel =
+          _clean(anchor.text) ??
+          _clean(anchor.attributes['title']) ??
+          _clean(anchor.attributes['aria-label']);
+      if (rawLabel == null) {
+        continue;
+      }
+      final label = rawLabel
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^\w\s]'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (!_watchPageLabel.hasMatch(label)) {
+        continue;
+      }
+
+      final url = _resolve(anchor.attributes['href'], base);
+      if (url == null ||
+          (url.scheme != 'http' && url.scheme != 'https') ||
+          url.scheme != base.scheme ||
+          url.host != base.host ||
+          url.port != base.port ||
+          url.userInfo.isNotEmpty ||
+          _videoExtension.hasMatch(url.path) ||
+          url.removeFragment() == base.removeFragment() ||
+          !_sameTitlePage(base, url)) {
+        continue;
+      }
+      return url.removeFragment();
+    }
+    return null;
+  }
+
+  /// Avoids following site-wide "Watch" links that belong to another title.
+  bool _sameTitlePage(Uri base, Uri target) {
+    const genericSegments = {
+      'anime',
+      'manga',
+      'novel',
+      'series',
+      'watch',
+      'read',
+      'episode',
+      'episodes',
+      'chapter',
+      'chapters',
+      'en',
+      'it',
+      'de',
+      'fr',
+      'es',
+      'pt',
+      'pl',
+      'ru',
+      'jp',
+    };
+    final baseSegments = base.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList(growable: false);
+    final targetSegments = target.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList(growable: false);
+    if (baseSegments.isEmpty || targetSegments.isEmpty) {
+      return false;
+    }
+    String trimmedPath(Uri uri) {
+      var path = uri.path;
+      while (path.length > 1 && path.endsWith('/')) {
+        path = path.substring(0, path.length - 1);
+      }
+      return path;
+    }
+
+    final basePath = trimmedPath(base);
+    final targetPath = trimmedPath(target);
+    if (targetPath.startsWith('$basePath/') ||
+        basePath.startsWith('$targetPath/')) {
+      return true;
+    }
+    return baseSegments.any(
+      (segment) =>
+          segment.length >= 2 &&
+          !genericSegments.contains(segment.toLowerCase()) &&
+          targetSegments.contains(segment),
+    );
+  }
+
+  /// Episode links are strong enough to pick the player over image/text
+  /// heuristics on sites without structured metadata.
+  ExtractedKind? _kindHintFor(
     List<ExtractedChapter> chapters,
+    bool hasEpisodeMarkers,
+  ) {
+    if (chapters.isEmpty) {
+      return null;
+    }
+    if (hasEpisodeMarkers) {
+      return ExtractedKind.anime;
+    }
+    final labelledEpisodes = chapters
+        .where((chapter) => _episodeLabel.hasMatch(chapter.title))
+        .length;
+    final urlEpisodes = chapters
+        .where((chapter) => _hasEpisodeUrl(chapter.url))
+        .length;
+    if (labelledEpisodes == 0 && urlEpisodes < chapters.length) {
+      return null;
+    }
+    return ExtractedKind.anime;
+  }
+
+  bool _hasEpisodeUrl(Uri uri) {
+    final keys = uri.queryParameters.keys.map((key) => key.toLowerCase());
+    if (keys.any(
+      (key) => key == 'ep' || key == 'episode' || key == 'episode-number',
+    )) {
+      return true;
+    }
+    for (final segment in uri.pathSegments) {
+      final lower = segment.toLowerCase();
+      if (lower == 'watch' ||
+          lower == 'episode' ||
+          lower == 'episodes' ||
+          _episodePathSegment.hasMatch(lower)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<_ChapterExtraction> _readAllChapters(
+    Uri url,
+    _ChapterExtraction initial,
   ) async {
+    final chapters = initial.chapters;
     final ExtractorResponse response;
     try {
       response = await _client.get(url);
     } on ExtractorException {
       // The ordinary series page is still useful if the full list is offline.
-      return chapters;
+      return initial;
     }
     final finalUrl = response.uri;
     if (finalUrl.scheme != url.scheme ||
         finalUrl.host != url.host ||
         finalUrl.port != url.port ||
         finalUrl.path != url.path) {
-      return chapters;
+      return initial;
     }
 
-    final fullList = _chapters(html_parser.parse(response.body), finalUrl);
+    final parsed = _chapters(html_parser.parse(response.body), finalUrl);
+    final fullList = parsed.chapters;
     final byUrl = {for (final chapter in chapters) chapter.url: chapter};
     for (final chapter in fullList) {
       if (chapter.thumbnailUrl != null ||
@@ -629,7 +811,10 @@ class GenericHtmlExtractor implements ContentExtractor {
         byUrl[chapter.url] = chapter;
       }
     }
-    return _sortChapters(byUrl.values);
+    return _ChapterExtraction(
+      _sortChapters(byUrl.values),
+      hasEpisodeMarkers: initial.hasEpisodeMarkers || parsed.hasEpisodeMarkers,
+    );
   }
 
   String? _text(Document document) {
@@ -659,8 +844,9 @@ class GenericHtmlExtractor implements ContentExtractor {
     return text.length > 100000 ? text.substring(0, 100000) : text;
   }
 
-  List<ExtractedChapter> _chapters(Document document, Uri base) {
+  _ChapterExtraction _chapters(Document document, Uri base) {
     final byUrl = <String, ExtractedChapter>{};
+    final episodeKeys = <String>{};
 
     void addChapter(Element node, String? href, String? label) {
       if (href == null ||
@@ -699,6 +885,9 @@ class GenericHtmlExtractor implements ContentExtractor {
           ? thumbnail
           : null;
       final key = url.toString();
+      if (_isEpisodeAnchor(node, label, url)) {
+        episodeKeys.add(key);
+      }
       final existing = byUrl[key];
       if (existing == null ||
           (existing.thumbnailUrl == null && thumbnailUrl != null)) {
@@ -719,7 +908,7 @@ class GenericHtmlExtractor implements ContentExtractor {
         anchor.attributes['href'] ??
             anchor.attributes['data-href'] ??
             anchor.attributes['data-url'],
-        _clean(anchor.text) ?? _clean(anchor.attributes['title']),
+        _linkLabel(anchor),
       );
     }
 
@@ -735,7 +924,29 @@ class GenericHtmlExtractor implements ContentExtractor {
       );
     }
 
-    return _sortChapters(byUrl.values);
+    final chapters = _sortChapters(byUrl.values);
+    return _ChapterExtraction(
+      chapters,
+      hasEpisodeMarkers:
+          chapters.isNotEmpty && episodeKeys.length * 2 >= chapters.length,
+    );
+  }
+
+  bool _isEpisodeAnchor(Element anchor, String label, Uri url) {
+    if (_hasEpisodeUrl(url) || _episodeLabel.hasMatch(label)) {
+      return true;
+    }
+    for (final attribute in const [
+      'data-episode',
+      'data-episode-number',
+      'data-ep',
+    ]) {
+      final value = _clean(anchor.attributes[attribute]);
+      if (value != null && value.isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
   }
 
   List<ExtractedChapter> _sortChapters(Iterable<ExtractedChapter> entries) {
@@ -756,7 +967,79 @@ class GenericHtmlExtractor implements ContentExtractor {
     return chapters;
   }
 
+  String? _linkLabel(Element anchor) {
+    final text = _clean(anchor.text);
+    if (text != null && text.length <= 200) {
+      return text;
+    }
+    // Card-style links wrap a heading plus a long synopsis; prefer the
+    // concise heading instead of rejecting the whole link.
+    for (final selector in const ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+      final heading = _clean(anchor.querySelector(selector)?.text);
+      if (heading != null && heading.length <= 200) {
+        return heading;
+      }
+    }
+    for (final attribute in const ['title', 'aria-label']) {
+      final value = _clean(anchor.attributes[attribute]);
+      if (value != null && value.length <= 200) {
+        return value;
+      }
+    }
+    final imageAlt = _clean(anchor.querySelector('img')?.attributes['alt']);
+    if (imageAlt != null && imageAlt.length <= 200) {
+      return imageAlt;
+    }
+    return text;
+  }
+
   String? _chapterNumberFor(Element anchor, String label, String href) {
+    for (final attribute in const [
+      'data-episode',
+      'data-episode-number',
+      'data-ep',
+      'data-chapter',
+      'data-chapter-number',
+      'data-ch',
+      'data-number',
+    ]) {
+      final value = _clean(anchor.attributes[attribute]);
+      if (value == null) {
+        continue;
+      }
+      if (_numericLabel.hasMatch(value)) {
+        return value;
+      }
+      final match = _chapterNumber.firstMatch(value);
+      if (match != null) {
+        return match.group(2);
+      }
+    }
+
+    final parsed = Uri.tryParse(href);
+    if (parsed != null) {
+      for (final entry in parsed.queryParameters.entries) {
+        final key = entry.key.toLowerCase();
+        if (key != 'ep' &&
+            key != 'episode' &&
+            key != 'episode-number' &&
+            key != 'chapter' &&
+            key != 'ch' &&
+            key != 'chap' &&
+            key != 'part') {
+          continue;
+        }
+        final value = entry.value.trim();
+        if (_numericLabel.hasMatch(value)) {
+          return value;
+        }
+        final match = _chapterNumber.firstMatch(value);
+        if (match != null) {
+          return match.group(2);
+        }
+      }
+    }
+
     final named =
         _chapterNumber.firstMatch(label) ?? _chapterNumber.firstMatch(href);
     if (named != null) {
@@ -777,8 +1060,11 @@ class GenericHtmlExtractor implements ContentExtractor {
     if (_numericLabel.hasMatch(label)) {
       return label;
     }
+    final leading = _leadingNumberLabel.firstMatch(label);
+    if (leading != null) {
+      return leading.group(1);
+    }
 
-    final parsed = Uri.tryParse(href);
     final segments = parsed?.pathSegments ?? const <String>[];
     if (segments.isEmpty) {
       return null;
@@ -790,7 +1076,11 @@ class GenericHtmlExtractor implements ContentExtractor {
   bool _inChapterList(Element anchor) {
     var node = anchor.parent;
     for (var depth = 0; node != null && depth < 4; depth++) {
-      final marker = '${node.id} ${node.className}';
+      final dataAttributes = node.attributes.keys
+          .whereType<String>()
+          .where((key) => key.startsWith('data-'))
+          .join(' ');
+      final marker = '${node.id} ${node.className} $dataAttributes';
       if (_chapterListAncestor.hasMatch(marker)) {
         return true;
       }
