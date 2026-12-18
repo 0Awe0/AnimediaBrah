@@ -224,6 +224,8 @@ void main() {
   });
 
   test('status labels and resume chapters stay friendly', () {
+    expect(sakura.isStarted, isTrue);
+    expect(sakura.canContinue, isTrue);
     expect(sakura.chapterCountLabel, '2 chapters');
     expect(sakura.downloadedCount, 1);
     expect(sakura.progress, 0.25);
@@ -231,6 +233,7 @@ void main() {
     expect(sakura.resumeChapter!.id, 11);
 
     expect(signal.isCompleted, isTrue);
+    expect(signal.canContinue, isFalse);
     expect(signal.resumeChapter!.id, 31);
     expect(signal.statusLabel, 'Finished · 1 chapter');
 
@@ -254,6 +257,7 @@ void main() {
 
     expect(marked.isStarted, isFalse);
     expect(marked.hasProgress, isTrue);
+    expect(marked.canContinue, isFalse);
     expect(marked.readCount, 1);
     expect(marked.statusLabel, 'Read 1 of 3');
     expect(marked.resumeChapter!.id, 62);

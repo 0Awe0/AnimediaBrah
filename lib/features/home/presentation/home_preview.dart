@@ -211,12 +211,9 @@ final homeFeedProvider = Provider<AsyncValue<HomeFeed>>((ref) {
       ..sort((a, b) => b.activityAt.compareTo(a.activityAt));
     final recent = [
       for (final item in sorted)
-        if (item.resumeChapter case final chapter? when item.isStarted)
-          poster(
-            item,
-            chapter,
-            progress: item.isCompleted ? null : item.progress,
-          ),
+        if (item.canContinue)
+          if (item.resumeChapter case final chapter?)
+            poster(item, chapter, progress: item.progress),
     ];
     final latest = recent.firstOrNull;
     return HomeFeed(

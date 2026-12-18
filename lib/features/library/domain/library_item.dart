@@ -38,6 +38,11 @@ class LibraryItem {
   /// True once the user has either opened the title or marked a chapter read.
   bool get hasProgress => isStarted || readCount > 0;
 
+  /// True only when real reading or watching history exists and is unfinished.
+  ///
+  /// Manual read marks never put a title on the home Continue shelf.
+  bool get canContinue => isStarted && !isCompleted;
+
   /// Chapters the user has finished at least once.
   int get readCount =>
       chapters.where((chapter) => chapter.readAt != null).length;
