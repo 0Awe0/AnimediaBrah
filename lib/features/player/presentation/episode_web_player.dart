@@ -265,10 +265,10 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer>
           onConsoleMessage: (controller, message) async {
             // Windows serializes string console arguments as JSON. A page
             // message alone must never be enough to enter fullscreen.
-            if (!Platform.isWindows ||
-                _loading ||
+            if (_loading ||
                 _failed ||
-                message.message != '"animediabrah:toggle-fullscreen"') {
+                (message.message != '"animediabrah:toggle-fullscreen"' &&
+                    message.message != 'animediabrah:toggle-fullscreen')) {
               return;
             }
             final navigation = _navigation;
@@ -300,7 +300,12 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer>
             exitFullscreen();
             _navigation++;
             _timeout?.cancel();
-            _timeout = Timer(const Duration(seconds: 30), _fail);
+            // Cold Android WebViews can spend much of the first 30 seconds
+            // initializing the page before its video frame even starts.
+            _timeout = Timer(
+              Duration(seconds: Platform.isAndroid ? 75 : 30),
+              _fail,
+            );
             setState(() => _loading = true);
           },
           onLoadStop: (controller, _) => _findPlayer(controller),

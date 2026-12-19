@@ -14,18 +14,19 @@ const videoSurfaceScript = r'''
     if (event.data === ready) frame.setAttribute('data-ab-ready', '');
     else if (frame.hasAttribute('data-ab-selected')) console.info(toggle);
   });
-  // WebView2 can reject requestFullscreen even on a trusted player click.
-  // Route the player's own button to the host without enabling a JS bridge.
-  if (window.chrome?.webview) {
-    document.addEventListener('click', event => {
-      if (!event.isTrusted || !active?.isConnected ||
-          !event.target.closest?.('[data-ab-surface] :is(.art-control-fullscreen, .vjs-fullscreen-control, [data-plyr="fullscreen"])')) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (window === window.parent) console.info(toggle);
-      else window.parent.postMessage(toggle, '*');
-    }, true);
+  // A site's fullscreen wrapper can cover the isolated frame on Android,
+  // and WebView2 may reject requestFullscreen. Keep the same video surface.
+  function toggleFullscreen(event) {
+    if (!event.isTrusted || !active?.isConnected ||
+        !event.target.closest?.('[data-ab-surface] :is(.art-control-fullscreen, .vjs-fullscreen-control, [data-plyr="fullscreen"])')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (window === window.parent) console.info(toggle);
+    else window.parent.postMessage(toggle, '*');
   }
+  // Mobile players can request fullscreen on touchend, before click.
+  document.addEventListener('touchend', toggleFullscreen, {capture:true, passive:false});
+  document.addEventListener('click', toggleFullscreen, true);
   function isolate(video) {
     if (active === video || !video.videoWidth || video.clientWidth < 160 ||
         video.clientHeight < 90 || video.closest('aside,footer')) return;

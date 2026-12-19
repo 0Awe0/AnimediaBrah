@@ -31,7 +31,7 @@ mixin PlayerFullscreen<T extends StatefulWidget> on State<T> {
     } else {
       HardwareKeyboard.instance.removeHandler(_handleEscape);
     }
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isAndroid) {
       _window.invokeMethod<void>('setFullscreen', enabled);
     } else {
       SystemChrome.setEnabledSystemUIMode(
