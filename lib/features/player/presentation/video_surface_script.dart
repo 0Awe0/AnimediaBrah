@@ -18,16 +18,32 @@ const videoSurfaceScript = r'''
     if (active?.isConnected && active.clientWidth >= video.clientWidth) return;
     active?.removeAttribute('data-ab-video');
     active = video;
-    const container = video.parentElement;
+    // Keep the controls that own the actual stream variants and subtitle
+    // renderer. A MediaSource video alone has neither list.
+    const player = video.closest('.art-video-player, .plyr, .video-js');
+    const container = player || video.parentElement;
     video.setAttribute('data-ab-video', '');
-    video.controls = true;
+    video.controls = !player;
     video.playsInline = true;
     video.setAttribute('controlslist', 'nodownload noremoteplayback');
     container.setAttribute('data-ab-surface', '');
     const style = document.createElement('style');
     style.textContent = `
       html, body { background: black !important; overflow: hidden !important; margin: 0 !important; }
-      body * { visibility: hidden !important; pointer-events: none !important; }
+      body *:not([data-ab-surface], [data-ab-surface] *) {
+        visibility: hidden !important; pointer-events: none !important;
+      }
+      [data-ab-surface] { visibility: visible !important; pointer-events: auto !important; }
+      [data-ab-surface] > :not([data-ab-video], .art-bottom, .art-settings,
+        .art-notice, .art-loading, .art-layers, .art-subtitle, [class*="libass" i],
+        .plyr__controls, .plyr__video-wrapper, .plyr__captions, .plyr__control,
+        .vjs-control-bar, .vjs-text-track-display, .vjs-loading-spinner,
+        .vjs-big-play-button, .vjs-modal-dialog),
+      [data-ab-surface] .art-layer:not(.art-layer-soundPrompt, .art-layer-skipIntro,
+        .art-layer-skipOutro, .art-layer-subtitleLoading),
+      [data-ab-surface] :is(.art-control-download, .art-control-screenshot, a[href]) {
+        display: none !important;
+      }
       [data-ab-surface], video[data-ab-video] {
         position: fixed !important; inset: 0 !important; margin: 0 !important;
         width: 100vw !important; height: 100vh !important; max-width: none !important;
@@ -45,7 +61,8 @@ const videoSurfaceScript = r'''
     `;
     document.head.appendChild(style);
     if (window !== window.parent) window.parent.postMessage(ready, '*');
-    // Keep web player click handlers from also toggling the video or opening links.
+    if (player) return;
+    // Only the plain HTML fallback needs to suppress duplicate click handlers.
     for (const event of ['click','dblclick','pointerdown','pointerup','touchstart','touchend']) {
       video.addEventListener(event, e => e.stopPropagation(), true);
     }

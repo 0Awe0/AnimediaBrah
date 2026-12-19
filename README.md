@@ -55,8 +55,10 @@ preserves saved chapters and progress.
 
 Paste a watch or episode link and choose **Watch in app**, or select a saved
 episode. When the HTML has no direct stream, AnimediaBrah loads the page in
-the background and shows the uncropped video with standard media controls.
-Use the speaker button if the video starts muted. The website player
+the background and shows the uncropped video. On supported players, tap the
+video or move the pointer over it, then use the settings gear to change quality,
+subtitles, playback speed, or audio. Options depend on the episode. Other
+players use standard video controls. The website player
 doesn't save an AnimediaBrah watch position. On Windows, it requires the
 Microsoft Edge WebView2 Runtime.
 
