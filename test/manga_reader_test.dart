@@ -200,9 +200,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('late image sizes above the viewport keep the page anchored', (
-    tester,
-  ) async {
+  Future<ValueNotifier<double>> pumpResizingPages(WidgetTester tester) async {
     final height = ValueNotifier(600.0);
     addTearDown(height.dispose);
     await pumpReader(
@@ -215,6 +213,13 @@ void main() {
         ),
       ),
     );
+    return height;
+  }
+
+  testWidgets('late image sizes above the viewport keep the page anchored', (
+    tester,
+  ) async {
+    final height = await pumpResizingPages(tester);
     final list = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
     list.controller!.jumpTo(750);
     await tester.pump();
@@ -225,6 +230,27 @@ void main() {
       await tester.pump();
       expect(tester.getCenter(page), before);
     }
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a touch fling keeps moving when a previous page loads', (
+    tester,
+  ) async {
+    final height = await pumpResizingPages(tester);
+    final list = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+    list.controller!.jumpTo(650);
+    await tester.pump();
+    await tester.flingFrom(const Offset(210, 500), const Offset(0, -150), 1200);
+    await tester.pump();
+    final page = find.text('/pages/2.jpg');
+    final before = tester.getCenter(page).dy;
+    height.value = 950;
+    await tester.pump(const Duration(milliseconds: 16));
+    final after = tester.getCenter(page).dy;
+    expect(after, inInclusiveRange(before - 40, before));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getCenter(page).dy, lessThan(after));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
   });
 
