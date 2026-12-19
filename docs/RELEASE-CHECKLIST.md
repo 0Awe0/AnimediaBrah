@@ -1,21 +1,15 @@
 # Publishing AnimediaBrah v1.1.2
 
 The notes to paste into GitHub are in `RELEASE-NOTES.md` (copied from
-`docs/RELEASE-v1.1.2.md`). The app version is `1.1.2+8`.
-Use `build/github-release/v1.1.2/` for the
-verified upload files. Keep local signing files in
-`%USERPROFILE%\.animediabrah-signing` private and back them up separately.
+`docs/RELEASE-v1.1.2.md`). The app version is `1.1.2+8`. Use
+`build/github-release/v1.1.2/` for the verified upload files. Keep local
+signing files in `%USERPROFILE%\.animediabrah-signing` private and back them up
+separately.
 
-## Do not use the original test builds
-
-The original Windows ZIP and Android APK embed FFmpeg 6.0 via libmpv.
-[FFmpeg's security advisories](https://ffmpeg.org/security.html) list fixes
-released after 6.0. The Android and Windows builds in
-`build/github-release/v1.1.1-security-hold/` are test candidates. Do not
-attach them to a public release.
-
-The project now pins mpv 0.42.0 and FFmpeg 9.1 with SHA-256 checks on both
-platforms. Use fresh builds with those pins after completing the checks below.
+The Windows and Android packages pin mpv 0.42.0 and FFmpeg 9.1. Their
+downloads are checked against SHA-256 values in
+`windows/cmake/playback_libraries.cmake` and
+`packages/media_kit_libs_android_video/android/build.gradle`.
 
 ## Before publishing binaries
 
