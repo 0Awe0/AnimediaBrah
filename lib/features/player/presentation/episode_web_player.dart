@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../../app/providers.dart';
 import '../../../core/storage/app_paths.dart';
 import '../../../core/theme/app_icons.dart';
+import 'player_fullscreen.dart';
 import 'video_surface_script.dart';
 
 final _episodeWebViewEnvironmentProvider = FutureProvider<WebViewEnvironment>((
@@ -46,7 +47,19 @@ class EpisodeWebPlayer extends ConsumerStatefulWidget {
   ConsumerState<EpisodeWebPlayer> createState() => _EpisodeWebPlayerState();
 }
 
-class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
+class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer>
+    with PlayerFullscreen<EpisodeWebPlayer> {
+  InAppWebViewController? _fullscreenController;
+
+  @override
+  void exitFullscreen() {
+    _fullscreenController?.evaluateJavascript(
+      source: 'if (document.fullscreenElement) document.exitFullscreen();',
+    );
+    _fullscreenController = null;
+    super.exitFullscreen();
+  }
+
   static const _findSurface = r'''
 (() => {
   if (document.querySelector('video[data-ab-video]')) return true;
@@ -58,6 +71,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
   const area = el => el.clientWidth * el.clientHeight;
   const frame = players.sort((a,b) => area(b) - area(a))[0];
   if (!frame) return false;
+  frame.setAttribute('data-ab-selected', '');
   if (frame.showPopover) {
     frame.popover = 'manual';
     frame.showPopover();
@@ -96,6 +110,7 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
 
   void _fail() {
     if (!mounted) return;
+    exitFullscreen();
     _timeout?.cancel();
     _navigation++;
     setState(() => _failed = true);
@@ -126,37 +141,55 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
         ? ref.watch(_episodeWebViewEnvironmentProvider)
         : const AsyncData(null);
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: Text(widget.title ?? 'Episode player'),
-        actions: [
-          if (!_loading && !_failed)
-            IconButton(
-              tooltip: 'Reload video',
-              onPressed: _restart,
-              icon: const Icon(AppIcons.arrowClockwise),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: !EpisodeWebPlayer.isAvailable
-            ? const Center(child: Text('In-app web playback is unavailable.'))
-            : environment.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Could not start the website player. Check that '
-                      'Microsoft Edge WebView2 Runtime is installed.',
-                      textAlign: TextAlign.center,
+    return PopScope(
+      canPop: !fullscreen,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) exitFullscreen();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: fullscreen
+            ? null
+            : AppBar(
+                title: Text(widget.title ?? 'Episode player'),
+                actions: [
+                  if (!_loading && !_failed)
+                    IconButton(
+                      tooltip: 'Fullscreen',
+                      onPressed: () => setFullscreen(true),
+                      icon: const Icon(AppIcons.arrowsOut),
+                    ),
+                  if (!_loading && !_failed)
+                    IconButton(
+                      tooltip: 'Reload video',
+                      onPressed: _restart,
+                      icon: const Icon(AppIcons.arrowClockwise),
+                    ),
+                ],
+              ),
+        body: SafeArea(
+          top: false,
+          bottom: !fullscreen,
+          left: !fullscreen,
+          right: !fullscreen,
+          child: !EpisodeWebPlayer.isAvailable
+              ? const Center(child: Text('In-app web playback is unavailable.'))
+              : environment.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'Could not start the website player. Check that '
+                        'Microsoft Edge WebView2 Runtime is installed.',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
+                  data: _buildPlayer,
                 ),
-                data: _buildPlayer,
-              ),
+        ),
       ),
     );
   }
@@ -229,8 +262,42 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
           onSafeBrowsingHit: (_, _, _) async => SafeBrowsingResponse(
             action: SafeBrowsingResponseAction.BACK_TO_SAFETY,
           ),
+          onConsoleMessage: (controller, message) async {
+            // Windows serializes string console arguments as JSON. A page
+            // message alone must never be enough to enter fullscreen.
+            if (!Platform.isWindows ||
+                _loading ||
+                _failed ||
+                message.message != '"animediabrah:toggle-fullscreen"') {
+              return;
+            }
+            final navigation = _navigation;
+            // Some pages shadow navigator.userActivation on the instance.
+            final activated = await controller.evaluateJavascript(
+              source: r'''
+                document.hasFocus() &&
+                (document.activeElement?.matches('[data-ab-selected]') ||
+                 !!document.querySelector('video[data-ab-video]')) &&
+                Object.getOwnPropertyDescriptor(Navigator.prototype, 'userActivation')
+                  ?.get?.call(navigator)?.isActive === true
+              ''',
+            );
+            if (mounted && navigation == _navigation && activated == true) {
+              setFullscreen(!fullscreen);
+            }
+          },
+          onEnterFullscreen: (controller) {
+            if (!mounted || _loading || _failed) return;
+            _fullscreenController = controller;
+            setFullscreen(true);
+          },
+          onExitFullscreen: (_) {
+            _fullscreenController = null;
+            setFullscreen(false);
+          },
           onLoadStart: (_, _) {
             if (!mounted) return;
+            exitFullscreen();
             _navigation++;
             _timeout?.cancel();
             _timeout = Timer(const Duration(seconds: 30), _fail);
@@ -243,6 +310,20 @@ class _EpisodeWebPlayerState extends ConsumerState<EpisodeWebPlayer> {
             }
           },
         ),
+        if (fullscreen && _fullscreenController == null)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              child: IconButton(
+                tooltip: 'Exit fullscreen',
+                color: Colors.white,
+                style: IconButton.styleFrom(backgroundColor: Colors.black45),
+                onPressed: exitFullscreen,
+                icon: const Icon(AppIcons.close),
+              ),
+            ),
+          ),
         if (_loading)
           const ColoredBox(
             color: Colors.black,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -319,6 +320,27 @@ void main() {
     expect(find.byTooltip('Play'), findsWidgets);
     expect(find.text('+10s'), findsOneWidget);
     expect(find.text('−10s'), findsOneWidget);
+  });
+
+  testWidgets('fullscreen hides the list until Escape or Back', (tester) async {
+    const channel = MethodChannel('animediabrah/player');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await pumpPlayer(tester);
+    for (final escape in [true, false]) {
+      await tester.tap(find.byTooltip('Fullscreen'));
+      await tester.pump();
+      expect(find.text('Up next'), findsNothing);
+      expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
+      if (escape) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pump();
+      expect(find.text('Up next'), findsOneWidget);
+    }
   });
 
   testWidgets('episode list sorts newest first with true numbers and saves', (

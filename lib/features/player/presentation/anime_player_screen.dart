@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import 'package:media_kit_video/media_kit_video.dart' hide exitFullscreen;
 
 import '../../../app/providers.dart';
 import '../../../core/services/cast_service.dart';
@@ -25,6 +25,7 @@ import '../../reader/presentation/reader_settings.dart';
 import '../../reader/presentation/widgets/chapter_sort_button.dart';
 import '../../reader/presentation/widgets/reader_error.dart';
 import 'episode_web_player.dart';
+import 'player_fullscreen.dart';
 
 /// Full-screen anime player with HLS/MP4 playback and gesture controls.
 class AnimePlayerScreen extends ConsumerStatefulWidget {
@@ -49,7 +50,8 @@ class AnimePlayerScreen extends ConsumerStatefulWidget {
 
 enum _DragKind { none, seek, brightness, volume }
 
-class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
+class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen>
+    with PlayerFullscreen<AnimePlayerScreen> {
   late final PlaybackController _playback;
   late final bool _ownsPlayback;
   late final _downloads = ref.read(downloadManagerProvider);
@@ -885,22 +887,28 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0C0913),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final landscape = constraints.maxWidth > constraints.maxHeight;
-          if (landscape) {
-            return _buildVideoArea(content, fill: true);
-          }
+    return PopScope(
+      canPop: !fullscreen,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) exitFullscreen();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0C0913),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final landscape = constraints.maxWidth > constraints.maxHeight;
+            if (fullscreen || landscape) {
+              return _buildVideoArea(content, fill: true);
+            }
 
-          return Column(
-            children: [
-              _buildVideoArea(content),
-              Expanded(child: _buildUpNext(chapterOrder)),
-            ],
-          );
-        },
+            return Column(
+              children: [
+                _buildVideoArea(content),
+                Expanded(child: _buildUpNext(chapterOrder)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -1053,7 +1061,9 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                     IconButton(
                       tooltip: 'Back',
                       color: Colors.white,
-                      onPressed: () => context.pop(),
+                      onPressed: fullscreen
+                          ? exitFullscreen
+                          : () => context.pop(),
                       icon: const Icon(AppIcons.arrowLeft),
                     ),
                     Expanded(
@@ -1079,6 +1089,14 @@ class _AnimePlayerScreenState extends ConsumerState<AnimePlayerScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                      color: Colors.white,
+                      onPressed: () => setFullscreen(!fullscreen),
+                      icon: Icon(
+                        fullscreen ? AppIcons.close : AppIcons.arrowsOut,
                       ),
                     ),
                     if (_cast.isSupported)

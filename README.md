@@ -58,7 +58,8 @@ episode. When the HTML has no direct stream, AnimediaBrah loads the page in
 the background and shows the uncropped video. On supported players, tap the
 video or move the pointer over it, then use the settings gear to change quality,
 subtitles, playback speed, or audio. Options depend on the episode. Other
-players use standard video controls. The website player
+players use standard video controls. Use the app's fullscreen button to expand
+the video, then press Escape or Back to return. The website player
 doesn't save an AnimediaBrah watch position. On Windows, it requires the
 Microsoft Edge WebView2 Runtime.
 

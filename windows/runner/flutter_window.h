@@ -23,6 +23,10 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void SetPlayerFullscreen(bool enabled);
+  WINDOWPLACEMENT placement_ = {};
+  LONG_PTR window_style_ = 0;
+
   bool AddTrayIcon(HWND window);
   void RestoreFromTray(HWND window);
   void ShowTrayMenu(HWND window);

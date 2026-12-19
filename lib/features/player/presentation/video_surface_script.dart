@@ -3,15 +3,29 @@
 const videoSurfaceScript = r'''
 (() => {
   let active;
-  // Only signal readiness to the immediate parent. No URL, cookies or media
-  // data cross the frame boundary.
+  // Only signal readiness and fullscreen intent to the immediate parent.
   const ready = 'animediabrah:video-ready';
+  const toggle = 'animediabrah:toggle-fullscreen';
   window.addEventListener('message', event => {
-    if (event.data !== ready) return;
+    if (event.data !== ready && event.data !== toggle) return;
     const frame = [...document.querySelectorAll('iframe')]
       .find(el => el.contentWindow === event.source);
-    if (frame) frame.setAttribute('data-ab-ready', '');
+    if (!frame) return;
+    if (event.data === ready) frame.setAttribute('data-ab-ready', '');
+    else if (frame.hasAttribute('data-ab-selected')) console.info(toggle);
   });
+  // WebView2 can reject requestFullscreen even on a trusted player click.
+  // Route the player's own button to the host without enabling a JS bridge.
+  if (window.chrome?.webview) {
+    document.addEventListener('click', event => {
+      if (!event.isTrusted || !active?.isConnected ||
+          !event.target.closest?.('[data-ab-surface] :is(.art-control-fullscreen, .vjs-fullscreen-control, [data-plyr="fullscreen"])')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (window === window.parent) console.info(toggle);
+      else window.parent.postMessage(toggle, '*');
+    }, true);
+  }
   function isolate(video) {
     if (active === video || !video.videoWidth || video.clientWidth < 160 ||
         video.clientHeight < 90 || video.closest('aside,footer')) return;

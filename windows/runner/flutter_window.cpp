@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -44,6 +46,18 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<> fullscreen(
+      flutter_controller_->engine()->messenger(), "animediabrah/player",
+      &flutter::StandardMethodCodec::GetInstance());
+  fullscreen.SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "setFullscreen" || !call.arguments() ||
+        !std::holds_alternative<bool>(*call.arguments())) {
+      result->NotImplemented();
+      return;
+    }
+    SetPlayerFullscreen(std::get<bool>(*call.arguments()));
+    result->Success();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -58,6 +72,30 @@ bool FlutterWindow::OnCreate() {
   taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
   AddTrayIcon(GetHandle());
   return true;
+}
+
+void FlutterWindow::SetPlayerFullscreen(bool enabled) {
+  if (enabled == (window_style_ != 0)) return;
+  const auto window = GetHandle();
+  if (enabled) {
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    placement_.length = sizeof(placement_);
+    if (!GetWindowPlacement(window, &placement_) ||
+        !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+                         &info)) return;
+    window_style_ = GetWindowLongPtrW(window, GWL_STYLE);
+    SetWindowLongPtrW(window, GWL_STYLE, window_style_ & ~WS_OVERLAPPEDWINDOW);
+    const auto& rect = info.rcMonitor;
+    SetWindowPos(window, HWND_TOP, rect.left, rect.top, rect.right - rect.left,
+                 rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+  } else {
+    SetWindowLongPtrW(window, GWL_STYLE, window_style_);
+    window_style_ = 0;
+    SetWindowPlacement(window, &placement_);
+    SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+  }
 }
 
 void FlutterWindow::OnDestroy() {
