@@ -9,6 +9,34 @@ and **Windows**. Bring your own links, organize your library, and pick up where
 you left off. AnimediaBrah works with compatible web pages and ships without a
 built-in catalog.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/android-home.png" width="250" alt="AnimediaBrah home screen on Android"><br>
+      <sub><b>Android</b> · Home</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/windows-home.png" width="600" alt="AnimediaBrah home screen on Windows"><br>
+      <sub><b>Windows</b> · Home</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/android-library.png" width="250" alt="AnimediaBrah library screen on Android"><br>
+      <sub><b>Android</b> · Library</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/windows-library.png" width="600" alt="AnimediaBrah library screen on Windows"><br>
+      <sub><b>Windows</b> · Library</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Screenshots use a sample library and placeholder cover photos.
+AnimediaBrah does not bundle a catalog.</sub>
+
 ## Download
 
 Public builds are planned for this repository’s **Releases** page:
