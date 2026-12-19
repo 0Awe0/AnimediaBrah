@@ -24,7 +24,7 @@ class DioDownloadClient implements DownloadClient {
        _userAgent = userAgent;
 
   static const defaultUserAgent =
-      'AnimediaBrah/1.1.1 (downloader; respects site terms)';
+      'AnimediaBrah/1.1.2 (downloader; respects site terms)';
   static const defaultMaxTextBytes = 2 * 1024 * 1024;
 
   final Dio _dio;

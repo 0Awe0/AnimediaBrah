@@ -5,7 +5,7 @@
 Please report security issues privately through GitHub's **Report a
 vulnerability** feature on the repository's Security tab, or by opening a
 minimal issue that asks for a private contact channel without including
-exploit details. Include the affected version (`1.1.1`), platform (Android or
+exploit details. Include the affected version (`1.1.2`), platform (Android or
 Windows), and steps to reproduce. Please give the maintainers a reasonable
 window to fix the problem before public disclosure.
 

@@ -1,7 +1,8 @@
-# Publishing AnimediaBrah v1.1.1
+# Publishing AnimediaBrah v1.1.2
 
-The notes to paste into GitHub are in [RELEASE-v1.1.1.md](RELEASE-v1.1.1.md).
-The app version is `1.1.1+7`. Use `build/github-release/v1.1.1/` for the
+The notes to paste into GitHub are in `RELEASE-NOTES.md` (copied from
+`docs/RELEASE-v1.1.2.md`). The app version is `1.1.2+8`.
+Use `build/github-release/v1.1.2/` for the
 verified upload files. Keep local signing files in
 `%USERPROFILE%\.animediabrah-signing` private and back them up separately.
 
@@ -28,14 +29,14 @@ platforms. Use fresh builds with those pins after completing the checks below.
 3. Smoke-test both packages. Test launching, playback (including offline
    media), link import, and explicit opening in Brave. Verify the Android APK
    signature and compute SHA-256 checksums for the final upload files.
-4. Push `main` and the `v1.1.1` tag to your GitHub repository. Create a release
-   titled **AnimediaBrah v1.1.1** from that tag and paste the release notes.
+4. Push `main` and the `v1.1.2` tag to your GitHub repository. Create a release
+   titled **AnimediaBrah v1.1.2** from that tag and paste the release notes.
 
 ## Release attachments
 
-- `AnimediaBrah-v1.1.1-android.apk`
-- `AnimediaBrah-v1.1.1-windows-x64.zip`
-- `AnimediaBrah-v1.1.1-license-notices.zip`, regenerated for the actual native
+- `AnimediaBrah-v1.1.2-android.apk`
+- `AnimediaBrah-v1.1.2-windows-x64.zip`
+- `AnimediaBrah-v1.1.2-license-notices.zip`, regenerated for the actual native
   libraries being shipped
 - `AnimediaBrah-android-signing-cert.pem` (the public certificate)
 - `SHA256SUMS.txt`

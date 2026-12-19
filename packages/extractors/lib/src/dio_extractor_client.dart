@@ -50,7 +50,7 @@ class DioExtractorHttpClient implements ExtractorHttpClient {
        _userAgent = userAgent;
 
   static const defaultUserAgent =
-      'AnimediaBrah/1.1.1 (link importer; respects site terms)';
+      'AnimediaBrah/1.1.2 (link importer; respects site terms)';
   static const defaultMaxResponseBytes = 5 * 1024 * 1024;
 
   final Dio _dio;

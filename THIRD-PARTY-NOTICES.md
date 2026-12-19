@@ -38,6 +38,13 @@ in the app under **Settings → Open-source licenses**.
   the `libmpv` shared library in a release build with a compatible build of
   your own.
 
+## Embedded browser
+
+- **Microsoft Edge WebView2** — The Windows build includes `WebView2Loader.dll`
+  from the Microsoft.Web.WebView2 SDK. Copyright (C) Microsoft Corporation,
+  licensed under the BSD-style terms in `third_party/Microsoft.Web.WebView2-LICENSE.txt`.
+  The WebView2 Runtime itself is installed and updated by Microsoft.
+
 ## Casting
 
 - **flutter_chrome_cast** and the **Google Cast SDK / AndroidX MediaRouter**
