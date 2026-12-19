@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -122,7 +123,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
   bool _showChrome = true;
 
   int _currentIndex = 0;
-  double _scrollProgress = 0;
+  final _scrollProgress = ValueNotifier(0.0);
   double? _pendingResume;
   Timer? _saveTimer;
   bool _vertical = true;
@@ -141,6 +142,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
   void dispose() {
     _saveTimer?.cancel();
     _persistProgress();
+    _scrollProgress.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -210,7 +212,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
       return;
     }
     _pendingResume = null;
-    Future.delayed(const Duration(milliseconds: 450), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
@@ -231,6 +233,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
   void _precacheAround(MangaContent content) {
     if (widget.pageBuilder != null ||
         !mounted ||
+        _vertical ||
         !ref.read(readerSettingsProvider).preloadPages) {
       return;
     }
@@ -240,7 +243,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
         continue;
       }
       precacheImage(
-        NetworkImage(content.pages[index].toString()),
+        _pageProvider(content.pages[index]),
         context,
         onError: (error, stackTrace) {},
       );
@@ -269,10 +272,10 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
       return;
     }
     final index = (fraction * (content.pageCount - 1)).round();
-    setState(() {
-      _scrollProgress = fraction;
-      _currentIndex = index.clamp(0, content.pageCount - 1);
-    });
+    _scrollProgress.value = fraction;
+    if (_currentIndex != index) {
+      setState(() => _currentIndex = index);
+    }
     _scheduleSave();
   }
 
@@ -282,7 +285,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
       return 0;
     }
     if (_vertical) {
-      return _scrollProgress.clamp(0.0, 1.0);
+      return _scrollProgress.value;
     }
     final perPage = 1 / content.pageCount;
     return ((_currentIndex + 1) * perPage).clamp(0.0, 1.0);
@@ -633,11 +636,14 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
                 right: 0,
                 child: SizedBox(
                   height: 3,
-                  child: LinearProgressIndicator(
-                    value: _progress,
-                    minHeight: 3,
-                    backgroundColor: Colors.transparent,
-                    color: colors.primary,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _scrollProgress,
+                    builder: (_, _, _) => LinearProgressIndicator(
+                      value: _progress,
+                      minHeight: 3,
+                      backgroundColor: Colors.transparent,
+                      color: colors.primary,
+                    ),
                   ),
                 ),
               ),
@@ -671,6 +677,7 @@ class _MangaReaderScreenState extends ConsumerState<MangaReaderScreen> {
 
     final vertical = _VerticalMangaView(
       key: _verticalKey,
+      preload: settings.preloadPages,
       content: content,
       doubleTapZoom: settings.doubleTapZoom,
       tapZoneAction: settings.tapZoneAction,
@@ -1141,6 +1148,7 @@ class _PagedMangaViewState extends State<_PagedMangaView> {
 class _VerticalMangaView extends StatefulWidget {
   const _VerticalMangaView({
     super.key,
+    required this.preload,
     required this.content,
     required this.doubleTapZoom,
     required this.tapZoneAction,
@@ -1150,6 +1158,7 @@ class _VerticalMangaView extends StatefulWidget {
     required this.footer,
   });
 
+  final bool preload;
   final MangaContent content;
   final bool doubleTapZoom;
   final TapZoneAction tapZoneAction;
@@ -1163,6 +1172,8 @@ class _VerticalMangaView extends StatefulWidget {
 }
 
 class _VerticalMangaViewState extends State<_VerticalMangaView> {
+  // Retain dimensions, not decoded bitmaps, when a page leaves the cache.
+  final _ratios = <Uri, double>{};
   final ScrollController _scroll = ScrollController();
   final TransformationController _transform = TransformationController();
   bool _zoomed = false;
@@ -1245,37 +1256,41 @@ class _VerticalMangaViewState extends State<_VerticalMangaView> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final pages = ListView.builder(
+        final pages = CustomScrollView(
           controller: _scroll,
+          scrollCacheExtent: ScrollCacheExtent.viewport(widget.preload ? 2 : 0),
           physics: _zoomed
               ? const NeverScrollableScrollPhysics()
               : const ClampingScrollPhysics(),
-          padding: EdgeInsets.zero,
-          itemCount: widget.content.pageCount + 1,
-          itemBuilder: (context, index) {
-            if (index == widget.content.pageCount) {
-              return SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.xxl,
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: widget.footer,
-                ),
-              );
-            }
-            return _MangaPage(
-              url: widget.content.pages[index],
-              fit: BoxFit.fitWidth,
-              zoomEnabled: false,
-              doubleTapZoom: false,
-              pageBuilder: widget.pageBuilder,
-              pageNumber: index + 1,
-              total: widget.content.pageCount,
-              vertical: true,
-            );
-          },
+          slivers: [
+            _PageList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                if (index == widget.content.pageCount) {
+                  return SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xxl,
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: widget.footer,
+                    ),
+                  );
+                }
+                return _MangaPage(
+                  url: widget.content.pages[index],
+                  fit: BoxFit.fitWidth,
+                  zoomEnabled: false,
+                  doubleTapZoom: false,
+                  pageBuilder: widget.pageBuilder,
+                  pageNumber: index + 1,
+                  total: widget.content.pageCount,
+                  vertical: true,
+                  ratios: _ratios,
+                );
+              }, childCount: widget.content.pageCount + 1),
+            ),
+          ],
         );
 
         return GestureDetector(
@@ -1286,14 +1301,55 @@ class _VerticalMangaViewState extends State<_VerticalMangaView> {
             minScale: 1,
             maxScale: 4,
             panEnabled: _zoomed,
-            scaleEnabled: true,
-            child: Listener(onPointerSignal: (_) {}, child: pages),
+            // Mouse wheels scroll the list. Pinch gestures still zoom.
+            scaleFactor: double.infinity,
+            child: pages,
           ),
         );
       },
     );
   }
 }
+
+class _PageList extends SliverList {
+  const _PageList({required super.delegate});
+
+  @override
+  RenderSliverList createRenderObject(BuildContext context) =>
+      _AnchoredPages(childManager: context as SliverMultiBoxAdaptorElement);
+}
+
+/// When a cached image above the viewport replaces its placeholder, keep
+/// the first visible page in place without interrupting an active fling.
+class _AnchoredPages extends RenderSliverList {
+  _AnchoredPages({required super.childManager});
+
+  @override
+  void performLayout() {
+    RenderBox? anchor;
+    double before = 0;
+    for (var page = firstChild; page != null; page = childAfter(page)) {
+      final offset = childScrollOffset(page);
+      if (offset == null || offset > constraints.scrollOffset) break;
+      anchor = page;
+      before = offset;
+    }
+    super.performLayout();
+    if (anchor == null ||
+        anchor.parent != this ||
+        geometry?.scrollOffsetCorrection != null) {
+      return;
+    }
+    final shift = (childScrollOffset(anchor) ?? before) - before;
+    if (shift.abs() > 0.01) {
+      geometry = SliverGeometry(scrollOffsetCorrection: shift);
+    }
+  }
+}
+
+ImageProvider _pageProvider(Uri url) => url.scheme == 'file'
+    ? FileImage(File(url.toFilePath()))
+    : NetworkImage(url.toString());
 
 class _MangaPage extends StatefulWidget {
   const _MangaPage({
@@ -1305,6 +1361,7 @@ class _MangaPage extends StatefulWidget {
     required this.pageNumber,
     required this.total,
     this.vertical = false,
+    this.ratios,
   });
 
   final Uri url;
@@ -1315,6 +1372,7 @@ class _MangaPage extends StatefulWidget {
   final int pageNumber;
   final int total;
   final bool vertical;
+  final Map<Uri, double>? ratios;
 
   @override
   State<_MangaPage> createState() => _MangaPageState();
@@ -1330,47 +1388,43 @@ class _MangaPageState extends State<_MangaPage> {
       return custom;
     }
 
-    if (widget.url.scheme == 'file') {
-      return Image.file(
-        File(widget.url.toFilePath()),
-        fit: widget.fit,
-        alignment: Alignment.center,
-        width: widget.vertical ? double.infinity : null,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (context, error, stackTrace) =>
-            _PageError(pageNumber: widget.pageNumber, total: widget.total),
-      );
-    }
+    Widget reserveSpace(Widget child) => widget.vertical
+        ? AspectRatio(
+            aspectRatio: widget.ratios?[widget.url] ?? 2 / 3,
+            child: child,
+          )
+        : child;
 
-    return Image.network(
-      widget.url.toString(),
+    return Image(
+      image: _pageProvider(widget.url),
+      excludeFromSemantics: true,
       fit: widget.fit,
       alignment: Alignment.center,
       width: widget.vertical ? double.infinity : null,
       filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) {
+      frameBuilder: (context, child, frame, _) {
+        if (frame != null) {
+          if (child case RawImage(image: final image?)) {
+            widget.ratios?[widget.url] = image.width / image.height;
+          }
           return child;
         }
-        return ColoredBox(
-          color: context.colors.surfaceMuted,
-          child: Center(
-            child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: progress.expectedTotalBytes == null
-                    ? null
-                    : progress.cumulativeBytesLoaded /
-                          progress.expectedTotalBytes!,
+        return reserveSpace(
+          ColoredBox(
+            color: context.colors.surfaceMuted,
+            child: const Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
           ),
         );
       },
-      errorBuilder: (context, error, stackTrace) =>
-          _PageError(pageNumber: widget.pageNumber, total: widget.total),
+      errorBuilder: (context, error, stackTrace) => reserveSpace(
+        _PageError(pageNumber: widget.pageNumber, total: widget.total),
+      ),
     );
   }
 

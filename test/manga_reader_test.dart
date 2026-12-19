@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,8 @@ void main() {
   Future<void> pumpReader(
     WidgetTester tester, {
     ChapterContentService? service,
+    double? pageHeight,
+    MangaPageBuilder? pageBuilder,
     _MemorySettingsStore? store,
   }) async {
     tester.view.physicalSize = const Size(420, 820);
@@ -136,10 +139,17 @@ void main() {
           theme: AppTheme.dark(),
           home: MangaReaderScreen(
             session: session,
-            pageBuilder: (context, url, fit) => ColoredBox(
-              color: const Color(0xFF2A2040),
-              child: Center(child: Text(url.path, textAlign: TextAlign.center)),
-            ),
+            pageBuilder:
+                pageBuilder ??
+                (context, url, fit) => SizedBox(
+                  height: pageHeight,
+                  child: ColoredBox(
+                    color: const Color(0xFF2A2040),
+                    child: Center(
+                      child: Text(url.path, textAlign: TextAlign.center),
+                    ),
+                  ),
+                ),
           ),
         ),
       ),
@@ -165,6 +175,57 @@ void main() {
     expect(find.byTooltip('Change layout (Double page)'), findsOneWidget);
     expect(find.text('1–2 / 4'), findsOneWidget);
     expect(find.text('/pages/2.jpg'), findsOneWidget);
+  });
+
+  testWidgets('wheel scrolling back up does not zoom or lock the reader', (
+    tester,
+  ) async {
+    await pumpReader(tester, pageHeight: 800);
+    final list = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+    final position = list.controller!.position;
+    for (final delta in [650.0, -250.0, -200.0]) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: const Offset(200, 400),
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+      await tester.pump();
+    }
+    expect(position.pixels, closeTo(200, 0.1));
+    expect(
+      tester.getTopLeft(find.text('/pages/1.jpg')).dy,
+      inInclusiveRange(170, 200),
+    );
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('late image sizes above the viewport keep the page anchored', (
+    tester,
+  ) async {
+    final height = ValueNotifier(600.0);
+    addTearDown(height.dispose);
+    await pumpReader(
+      tester,
+      pageBuilder: (_, url, _) => ValueListenableBuilder(
+        valueListenable: height,
+        builder: (_, value, _) => SizedBox(
+          height: url.path == '/pages/1.jpg' ? value : 600,
+          child: Center(child: Text(url.path)),
+        ),
+      ),
+    );
+    final list = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+    list.controller!.jumpTo(750);
+    await tester.pump();
+    final page = find.text('/pages/2.jpg');
+    final before = tester.getCenter(page);
+    for (final size in [1100.0, 450.0]) {
+      height.value = size;
+      await tester.pump();
+      expect(tester.getCenter(page), before);
+    }
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('turning a page saves progress', (tester) async {
